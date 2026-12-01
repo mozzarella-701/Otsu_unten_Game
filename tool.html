@@ -97,10 +97,12 @@ async function overpass(q){
   for(let k=0;k<2;k++)for(const u of EPS){
     try{
       log('  '+new URL(u).host+' に接続…');
-      const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q)});
+      const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),70000);
+      const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),signal:ac.signal});
+      clearTimeout(tm);
       if(r.ok)return await r.json();
-      last=new URL(u).host+' '+r.status;
-    }catch(err){last=new URL(u).host+' '+err.message}
+      last=new URL(u).host+' '+r.status;log('    → 失敗('+r.status+')');
+    }catch(err){last=new URL(u).host+' '+err.message;log('    → 失敗('+err.message+')')}
     await new Promise(f=>setTimeout(f,1500));
   }
   throw new Error('Overpassが混み合っています('+last+')。数分後に再実行してください');
@@ -251,9 +253,16 @@ $('#line').onclick=async()=>{
       terr.push(row);
     }
     log('周辺の建物を取得中…');
-    const pl=[];for(let i=0;i<n;i+=4)pl.push(res[i].lat.toFixed(5),res[i].lon.toFixed(5));
-    pl.push(res[n-1].lat.toFixed(5),res[n-1].lon.toFixed(5));
-    const bs=(await overpass(`[out:json][timeout:90];way["building"](around:130,${pl.join(',')});out geom;`)).elements.filter(e=>e.geometry&&e.geometry.length>=4);
+    const seen=new Set(),bs=[],CH=30;
+    for(let a=0;a<n;a+=CH){
+      const pl=[];
+      for(let i=a;i<Math.min(n,a+CH+1);i+=2)pl.push(res[i].lat.toFixed(5),res[i].lon.toFixed(5));
+      log('  建物 '+(a/CH+1)+'/'+Math.ceil(n/CH));
+      try{
+        const r=await overpass(`[out:json][timeout:60];way["building"](around:110,${pl.join(',')});out geom;`);
+        for(const e of r.elements)if(e.geometry&&e.geometry.length>=4&&!seen.has(e.id)){seen.add(e.id);bs.push(e)}
+      }catch(err){log('  この区間の建物は取得できませんでした')}
+    }
     const blds=[];
     for(const e of bs){
       const g=e.geometry.slice(0,-1),p=[];
