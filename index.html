@@ -8,18 +8,33 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 canvas{display:block}
 #hud{position:fixed;inset:0;pointer-events:none}
-.top{position:absolute;left:0;right:0;top:0;padding:10px 18px;display:flex;justify-content:space-between;align-items:flex-start;background:linear-gradient(#000b,#0000);font-size:20px}
-#lim{font-size:22px;text-align:right}
-.panel{position:absolute;left:0;right:0;bottom:0;height:140px;padding-bottom:env(safe-area-inset-bottom,0);background:#0f171bdd;display:flex;align-items:center;justify-content:space-around}
-.grp{display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:auto}
-.grp button{font:inherit;font-size:18px;min-width:150px;padding:10px 0;border:0;border-radius:8px;background:#e4ecea;color:#10201e}
-.grp button.eb{background:#d8392b;color:#fff}
-.lv{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
-.mid{text-align:center}
-#spd{font-size:68px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-#spd.warn{color:#ff6b5c}
-#sub{font-size:16px;color:#b9c8c5;min-height:1.4em}
-#msg{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);max-width:80%;text-align:center;font-size:24px;line-height:1.6;text-shadow:0 1px 6px #000;pointer-events:auto}
+.pl,.pr{position:absolute;top:0;bottom:30vh;width:4.5vw;background:linear-gradient(90deg,#161a1a,#39403f)}
+.pl{left:0}.pr{right:0;background:linear-gradient(270deg,#161a1a,#39403f)}
+#dash{position:absolute;left:0;right:0;bottom:0;height:38vh;pointer-events:auto;
+ background:linear-gradient(#34403f 0 45%,#171d1c 45% 47%,#5b4e45 47%,#42372f 100%);
+ clip-path:polygon(0 16%,9% 16%,13% 0,89% 0,100% 11%,100% 100%,0 100%)}
+#dash>*{position:absolute}
+.g1,.g2{aspect-ratio:1;width:auto}
+.g1{left:23%;top:12%;height:34%}
+.g2{left:34.5%;top:5%;height:42%}
+.scr{border:.7vh solid #1a2020;border-radius:.8vh;box-sizing:border-box;overflow:hidden}
+#scr1{left:55.5%;top:11%;width:13%;height:34%;background:#cdc6b3;color:#2a2a2a;text-align:center;padding-top:.6vh}
+#scr2{left:73%;top:9%;width:20%;height:40%;background:#0c2033;color:#cfe6ff;padding:1vh 1.4vh;font-size:2.3vh;line-height:1.3}
+.sl{font-size:2vh}.sv{font-size:7vh;font-weight:700;line-height:1}.sv.warn{color:#c22}.sa{font-size:1.9vh}
+.nm{font-size:4vh;font-weight:700;color:#fff}.gr{font-size:2vh;color:#9ec3e6}
+.lamps{left:11%;top:14%;display:flex;flex-direction:column;gap:.8vh}
+.lamps span{display:block;padding:.5vh 1.6vh;font-size:1.9vh;border-radius:.6vh;background:#2a2320;color:#6b5a50}
+.lamps span.on{background:#e8742a;color:#fff}.lamps span.g.on{background:#2fa35a}
+.slot{width:9vh;touch-action:none}
+#slotB{left:36.5%;top:53%;height:39%}
+#slotP{left:61%;top:53%;height:39%}
+.slot::after{content:"";position:absolute;left:50%;top:-1vh;bottom:-1vh;width:1.1vh;margin-left:-.55vh;background:#14100e;border-radius:1vh;box-shadow:inset 0 0 .5vh #000}
+.handle{position:absolute;left:.4vh;width:8.2vh;height:4.4vh;margin-top:-2.2vh;z-index:2;border-radius:2.2vh 1.2vh 1.2vh 2.2vh;background:linear-gradient(#5d6264,#15191a 60%,#0b0d0e);box-shadow:0 .6vh 1.2vh #0008}
+.nt{position:absolute;left:100%;transform:translateY(-50%);font-size:1.7vh;color:#d9cfc4;margin-left:.6vh;white-space:nowrap}
+.cap{font-size:1.6vh;color:#cfc4b8}
+#eb{left:49%;top:58%;width:7.4vh;height:7.4vh;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7a6b,#c2281c 55%,#7d1510);box-shadow:0 .5vh 1vh #000a}
+#warn{position:absolute;left:1vh;top:1vh;font-size:1.9vh;color:#ffb4a8;text-shadow:0 1px 3px #000}
+#msg{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);max-width:80%;text-align:center;font-size:24px;line-height:1.6;text-shadow:0 1px 6px #000;pointer-events:auto}
 #msg button{font:inherit;font-size:20px;margin-top:12px;padding:10px 28px;border:0;border-radius:8px}
 #msg table{margin:8px auto;font-size:20px;border-collapse:collapse;background:#0009}
 #msg td{padding:4px 14px}
@@ -27,12 +42,20 @@ canvas{display:block}
 </head>
 <body>
 <div id="hud">
-  <div class="top"><div id="nx"></div><div id="lim"></div></div>
+  <div id="warn"></div>
   <div id="msg"></div>
-  <div class="panel">
-    <div class="grp"><button data-a="b+">ブレーキ 強める</button><div class="lv" id="bv">B7</div><button data-a="b-">ブレーキ 緩める</button><button data-a="eb" class="eb">非常ブレーキ</button></div>
-    <div class="mid"><div id="spd">0</div><div>km/h</div><div id="sub"></div></div>
-    <div class="grp"><button data-a="p+">力行 入れる</button><div class="lv" id="pv">N0</div><button data-a="p-">力行 切る</button></div>
+  <div class="pl"></div><div class="pr"></div>
+  <div id="dash">
+    <div class="lamps"><span id="lA">ATS</span><span id="lD" class="g">停車</span></div>
+    <svg class="g1" id="g1" viewBox="-50 -50 100 100"></svg>
+    <svg class="g2" id="g2" viewBox="-50 -50 100 100"></svg>
+    <div class="scr" id="scr1"></div>
+    <div class="scr" id="scr2"></div>
+    <div class="slot" id="slotB"></div>
+    <div class="slot" id="slotP"></div>
+    <div class="cap" style="left:36.5%;top:93.5%">ブレーキ</div>
+    <div class="cap" style="left:61%;top:93.5%">マスコン</div>
+    <button id="eb" data-a="eb"></button>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -44,7 +67,7 @@ const msg=(h)=>{$('#msg').innerHTML=h};
 let D,P=[],T=[],S=[],L=0,LIM=[],stns=[];
 const st={s:0,v:0,pw:0,br:7,eb:false,dwell:0,idx:1,scores:[],ats:0,auto:false,done:false};
 
-fetch('keishin-line.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(start)
+fetch('keishin-line.json?v='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(start)
  .catch(()=>msg('keishin-line.json が見つかりません。<br>路線データ作成ページで「路線JSONを保存」して、このフォルダにアップロードしてください。'));
 
 function basis(t){
@@ -72,6 +95,7 @@ function label(text){
 let scene,cam,ren;
 function start(d){
   D=d;const p0=d.points[0];
+  if(!d.terrain)$('#warn').textContent='景色データなし:路線データ(keishin-line.json)が古いままです';
   P=d.points.map(p=>new THREE.Vector3((p.lon-p0.lon)*Math.cos(p0.lat*RAD)*RAD*RE,p.z,-(p.lat-p0.lat)*RAD*RE));
   S=d.points.map(p=>p.s);L=S[S.length-1];
   T=P.map((_,i)=>P[Math.min(i+1,P.length-1)].clone().sub(P[Math.max(i-1,0)]).normalize());
@@ -218,15 +242,15 @@ function draw(){
   const f=at(Math.min(L-0.01,st.s+20));
   cam.position.copy(eye);cam.up.set(0,1,0);cam.lookAt(f.pos.clone().addScaledVector(b.u,2.3));
   ren.render(scene,cam);
-  const kmh=Math.round(st.v*3.6),lim=limAt(st.s),ah=ahead(st.s);
-  $('#spd').textContent=kmh;$('#spd').className=kmh>lim?'warn':'';
-  $('#lim').innerHTML='制限 '+lim+' km/h'+(ah.dist?`<br><small>前方 ${ah.dist}m で ${ah.m} km/h</small>`:'');
-  const t=stns[st.idx];
-  $('#nx').textContent=t?`次は ${t.name}　あと ${Math.max(0,Math.round(t.s-st.s))} m`:'';
-  $('#bv').textContent=st.eb?'EB':'B'+st.br;$('#pv').textContent='N'+st.pw;
-  const g=Math.round(gradeAt(st.s));$('#sub').textContent=`勾配 ${g>0?'上り':g<0?'下り':''}${Math.abs(g)}‰`;
+  const kmh=st.v*3.6,lim=limAt(st.s),ah=ahead(st.s),t=stns[st.idx],g=Math.round(gradeAt(st.s));
+  spd.set(kmh);bc.set(800);bc.set2(st.eb?450:st.br*60);
+  const h1=`<div class="sl">制限</div><div class="sv${kmh>lim?' warn':''}">${lim}</div>`+(ah.dist?`<div class="sa">${ah.dist}m先 ${ah.m}</div>`:''),
+        h2=t?`<div>次は</div><div class="nm">${t.name}</div><div>あと ${Math.max(0,Math.round(t.s-st.s))} m</div><div class="gr">勾配 ${g>0?'上り ':g<0?'下り ':''}${Math.abs(g)}‰</div>`:'<div>終点</div>';
+  if(h1!==draw.a){$('#scr1').innerHTML=h1;draw.a=h1}
+  if(h2!==draw.b){$('#scr2').innerHTML=h2;draw.b=h2}
+  updB();updP();
+  $('#lA').classList.toggle('on',st.auto);$('#lD').classList.toggle('on',st.dwell>0||st.v<0.03);
 }
-
 function act(k){
   if(k==='p+'){st.pw=Math.min(4,st.pw+1);st.br=0;st.eb=false}
   else if(k==='p-')st.pw=Math.max(0,st.pw-1);
@@ -234,8 +258,37 @@ function act(k){
   else if(k==='b-'){st.br=Math.max(0,st.br-1);st.eb=false}
   else if(k==='eb'){st.eb=true;st.br=7;st.pw=0}
 }
-document.querySelectorAll('button[data-a]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();act(b.dataset.a)}));
+$('#eb').addEventListener('pointerdown',e=>{e.preventDefault();act('eb')});
 addEventListener('keydown',e=>{const m={ArrowUp:'p+',ArrowDown:'p-',ArrowRight:'b+',ArrowLeft:'b-',' ':'eb'}[e.key];if(m){e.preventDefault();act(m)}});
+
+function dial(sel,max,major,minor,every,unit){
+  const el=$(sel);let h='<circle r="49" fill="#2b2523"/><circle r="45" fill="#f3f0e6"/>';
+  for(let v=0;v<=max;v+=minor){
+    const a=(-135+270*v/max)*RAD,M=v%major===0,r1=44,r0=r1-(M?8:4),c=Math.sin(a),d=-Math.cos(a);
+    h+=`<line x1="${r0*c}" y1="${r0*d}" x2="${r1*c}" y2="${r1*d}" stroke="#222" stroke-width="${M?1.6:0.8}"/>`;
+    if(M&&v%every===0)h+=`<text x="${31*c}" y="${31*d+2.4}" font-size="7" text-anchor="middle" fill="#222" font-family="sans-serif">${v}</text>`;
+  }
+  h+=`<text y="24" font-size="6" text-anchor="middle" fill="#444" font-family="sans-serif">${unit}</text>`
+   +'<g class="n2"><line y1="6" y2="-36" stroke="#d33" stroke-width="2"/></g><g class="n1"><line y1="6" y2="-38" stroke="#111" stroke-width="2"/><line y1="-28" y2="-38" stroke="#d33" stroke-width="2"/></g><circle r="4.5" fill="#222"/>';
+  el.innerHTML=h;
+  const rot=(n,v)=>n.setAttribute('transform','rotate('+(-135+270*Math.min(max,Math.max(0,v))/max)+')'),n1=el.querySelector('.n1'),n2=el.querySelector('.n2');
+  n2.style.display='none';
+  return {set:v=>rot(n1,v),set2:v=>{n2.style.display='';rot(n2,v)}};
+}
+const spd=dial('#g2',120,20,5,20,'km/h'),bc=dial('#g1',1000,200,50,200,'kPa');
+
+function lever(id,labels,get,set){
+  const el=$(id),hd=document.createElement('div');hd.className='handle';el.appendChild(hd);
+  const N=labels.length;
+  labels.forEach((t,i)=>{const d=document.createElement('div');d.className='nt';d.textContent=t;d.style.top=(i/(N-1)*100)+'%';el.appendChild(d)});
+  const idx=e=>{const r=el.getBoundingClientRect();return Math.round(Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))*(N-1))};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el._d=1;set(idx(e))});
+  el.addEventListener('pointermove',e=>{if(el._d)set(idx(e))});
+  const up=()=>{el._d=0};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  return()=>{hd.style.top=(get()/(N-1)*100)+'%'};
+}
+const updB=lever('#slotB',['緩','1','2','3','4','5','6','7','非'],()=>st.eb?8:st.br,i=>{if(i===8)act('eb');else{st.eb=false;st.br=i;if(i>0)st.pw=0}});
+const updP=lever('#slotP',['4','3','2','1','切'],()=>4-st.pw,i=>{st.pw=4-i;if(st.pw>0){st.br=0;st.eb=false}});
 </script>
 </body>
 </html>
