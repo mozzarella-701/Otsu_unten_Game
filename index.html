@@ -138,7 +138,7 @@ function shortest(ways,sts){
   for(const w of ok)w.nodes.forEach((id,i)=>{pos[id]=w.geom[i];adj[id]??=[]});
   for(const w of ok)for(let i=1;i<w.nodes.length;i++){
     const a=w.nodes[i-1],b=w.nodes[i],d=hav(w.geom[i-1],w.geom[i]);
-    adj[a].push([String(b),d]);adj[b].push([String(a),d]);
+    const tn=w.tags.tunnel==='yes';adj[a].push([String(b),d,tn]);adj[b].push([String(a),d,tn]);
   }
   const near=nm=>{
     const s=sts.find(x=>x.name===nm);if(!s)throw new Error(nm+'が見つかりません');
@@ -146,26 +146,26 @@ function shortest(ways,sts){
     return best;
   };
   const s0=near('御陵'),t0=near('びわ湖浜大津');
-  const dist={[s0]:0},prev={},done=new Set();
+  const dist={[s0]:0},prev={},pt={},done=new Set();
   for(;;){
     let u=null,m=1e18;
     for(const k in dist)if(!done.has(k)&&dist[k]<m){m=dist[k];u=k}
     if(u===null||u===t0)break;
     done.add(u);
-    for(const [v,d] of adj[u]){const nd=m+d;if(dist[v]===undefined||nd<dist[v]){dist[v]=nd;prev[v]=u}}
+    for(const [v,d,tn] of adj[u]){const nd=m+d;if(dist[v]===undefined||nd<dist[v]){dist[v]=nd;prev[v]=u;pt[v]=tn}}
   }
   if(dist[t0]===undefined)throw new Error('御陵とびわ湖浜大津の線路がつながりません(京阪の線路が途切れています)');
   const p=[t0];while(p[0]!==s0)p.unshift(prev[p[0]]);
-  return p.map(id=>pos[id]);
+  return {pts:p.map(id=>pos[id]),tun:p.map((id,i)=>i>0&&!!pt[id])};
 }
 
-function resample(pts,step){
+function resample(pts,step,tun){
   const c=[0];for(let i=1;i<pts.length;i++)c.push(c[i-1]+hav(pts[i-1],pts[i]));
   const L=c[c.length-1],res=[];let j=1;
   for(let s=0;s<=L;s+=step){
     while(j<pts.length-1&&c[j]<s)j++;
     const f=(s-c[j-1])/((c[j]-c[j-1])||1);
-    res.push({s,lat:pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f,lon:pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f});
+    res.push({s,lat:pts[j-1][0]+(pts[j][0]-pts[j-1][0])*f,lon:pts[j-1][1]+(pts[j][1]-pts[j-1][1])*f,tun:!!tun[j]});
   }
   return {res,L};
 }
@@ -181,7 +181,7 @@ function radius(a,b,c){
 function drawProfile(res,stn){
   const c=$('#prof'),g=c.getContext('2d'),css=getComputedStyle(document.documentElement);
   const col=v=>css.getPropertyValue(v).trim();
-  const W=c.width,H=c.height,pl=50,pr=20,pt=30,pb=60;
+  const W=c.width,H=c.height,pl=50,pr=70,pt=30,pb=60;
   const zs=res.map(p=>p.z),zmin=Math.floor(Math.min(...zs)/10)*10,zmax=Math.ceil(Math.max(...zs)/10)*10;
   const L=res[res.length-1].s,X=s=>pl+s/L*(W-pl-pr),Y=z=>H-pb-(z-zmin)/(zmax-zmin)*(H-pt-pb);
   g.clearRect(0,0,W,H);g.font='14px sans-serif';g.fillStyle=col('--sub');g.strokeStyle=col('--line');g.lineWidth=1;
@@ -198,12 +198,24 @@ function drawProfile(res,stn){
 $('#line').onclick=async()=>{
   try{
     $('#line').disabled=true;
-    const {res,L}=resample(shortest(out.ways,out.stations),25);
+    const rt=shortest(out.ways,out.stations);const {res,L}=resample(rt.pts,25,rt.tun);
     log(`京津線(御陵→びわ湖浜大津):${(L/1000).toFixed(2)} km、${res.length}点`);
     log('標高を取得中…');
     let last=0;
     for(const p of res){const z=await elev(p.lat,p.lon);p.z0=z==null?last:z;last=p.z0}
     const n=res.length;
+    // トンネル区間は地表の標高が使えないので、両端から直線補間
+    res.forEach((p,i)=>{
+      if(!p.tun)return;
+      let a=i-1;while(a>=0&&res[a].tun)a--;
+      let b=i+1;while(b<n&&res[b].tun)b++;
+      const A=res[Math.max(a,0)],B=res[Math.min(b,n-1)];
+      p.z0=a<0?B.z0:b>=n?A.z0:A.z0+(B.z0-A.z0)*(p.s-A.s)/((B.s-A.s)||1);
+    });
+    log('トンネル区間(OSMの登録)約'+res.filter(p=>p.tun).length*25+'m');
+    // 山越えなどで地表標高が跳ねる所を中央値で均す(前後約300m)
+    const zm=res.map((p,i)=>{const w=[];for(let j=Math.max(0,i-12);j<=Math.min(n-1,i+12);j++)w.push(res[j].z0);w.sort((x,y)=>x-y);return w[w.length>>1]});
+    res.forEach((p,i)=>{p.z0=zm[i]});
     res.forEach((p,i)=>{let a=0,k=0;for(let j=Math.max(0,i-2);j<=Math.min(n-1,i+2);j++){a+=res[j].z0;k++}p.z=a/k});
     const lat0=res[0].lat,lon0=res[0].lon;
     res.forEach(p=>{p.x=(p.lon-lon0)*Math.cos(lat0*RAD)*RAD*R;p.y=(p.lat-lat0)*RAD*R});
