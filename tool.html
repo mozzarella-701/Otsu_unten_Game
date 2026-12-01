@@ -22,7 +22,7 @@ th,td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid var(--line)
 <body>
 <h1>大津線 データ確認</h1>
 <p>OpenStreetMapの線路・駅と、国土地理院の標高が取得できるかを確認します。出典:© OpenStreetMap contributors、国土地理院。</p>
-<button id="go">データを取得</button><button id="save" disabled>JSONを保存</button><button id="line" disabled>京津線をつなぐ</button><button id="saveLine" disabled>路線JSONを保存</button>
+<button id="go">データを取得</button><button id="save" disabled>JSONを保存</button><button id="line" disabled>京津線をつなぐ</button><button id="lineNB" disabled>建物なしでつなぐ</button><button id="saveLine" disabled>路線JSONを保存</button>
 <div id="log"></div>
 <canvas id="prof" width="1000" height="300"></canvas>
 <canvas id="map" width="1000" height="680"></canvas>
@@ -92,9 +92,9 @@ function table(sts){
 }
 
 const EPS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
-async function overpass(q){
+async function overpass(q,rounds=2){
   let last='';
-  for(let k=0;k<2;k++)for(const u of EPS){
+  for(let k=0;k<rounds;k++)for(const u of EPS){
     try{
       log('  '+new URL(u).host+' に接続…');
       const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),70000);
@@ -124,7 +124,7 @@ $('#go').onclick=async()=>{
     sts.sort((a,b)=>a.lon-b.lon);
     draw(ways,sts);table(sts.filter(x=>isK(x.tags)||/御陵|浜大津/.test(x.name)));
     out={bbox:BB,source:'© OpenStreetMap contributors / 国土地理院',ways,stations:sts};
-    $('#save').disabled=false;$('#line').disabled=false;log('完了');
+    $('#save').disabled=false;$('#line').disabled=false;$('#lineNB').disabled=false;log('完了');
   }catch(err){out=null;log('エラー:'+err.message)}
   $('#go').disabled=false;
 };
@@ -132,7 +132,7 @@ $('#go').onclick=async()=>{
 const R=6371000,RAD=Math.PI/180;
 const hav=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*RAD)*RAD*R,(b[0]-a[0])*RAD*R);
 const NAMES=['御陵','京阪山科','四宮','追分','大谷','上栄町','びわ湖浜大津'];
-let lineOut=null;
+let lineOut=null,noB=false;
 
 function shortest(ways,sts){
   const ok=ways.filter(w=>isK(w.tags)&&/^(rail|tram|light_rail)$/.test(w.tags.railway)&&w.nodes);
@@ -199,7 +199,7 @@ function drawProfile(res,stn){
 
 $('#line').onclick=async()=>{
   try{
-    $('#line').disabled=true;
+    $('#line').disabled=true;$('#lineNB').disabled=true;
     const rt=shortest(out.ways,out.stations);const {res,L}=resample(rt.pts,25,rt.tun);
     log(`京津線(御陵→びわ湖浜大津):${(L/1000).toFixed(2)} km、${res.length}点`);
     log('標高を取得中…');
@@ -254,14 +254,19 @@ $('#line').onclick=async()=>{
     }
     log('周辺の建物を取得中…');
     const seen=new Set(),bs=[],CH=30;
-    for(let a=0;a<n;a+=CH){
+    const getB=async(a,b,rounds)=>{
       const pl=[];
-      for(let i=a;i<Math.min(n,a+CH+1);i+=2)pl.push(res[i].lat.toFixed(5),res[i].lon.toFixed(5));
+      for(let i=a;i<Math.min(n,b+1);i+=2)pl.push(res[i].lat.toFixed(5),res[i].lon.toFixed(5));
+      const r=await overpass(`[out:json][timeout:60];way["building"](around:110,${pl.join(',')});out geom;`,rounds);
+      for(const e of r.elements)if(e.geometry&&e.geometry.length>=4&&!seen.has(e.id)){seen.add(e.id);bs.push(e)}
+    };
+    for(let a=0;a<n&&!noB;a+=CH){
       log('  建物 '+(a/CH+1)+'/'+Math.ceil(n/CH));
-      try{
-        const r=await overpass(`[out:json][timeout:60];way["building"](around:110,${pl.join(',')});out geom;`);
-        for(const e of r.elements)if(e.geometry&&e.geometry.length>=4&&!seen.has(e.id)){seen.add(e.id);bs.push(e)}
-      }catch(err){log('  この区間の建物は取得できませんでした')}
+      try{await getB(a,a+CH,1)}
+      catch(err){
+        log('  混んでいるので細かく分けて再取得します');
+        for(let c=a;c<Math.min(n,a+CH);c+=10){try{await getB(c,c+10,2)}catch(e2){log('  一部の建物は取得できませんでした')}}
+      }
     }
     const blds=[];
     for(const e of bs){
@@ -277,8 +282,9 @@ $('#line').onclick=async()=>{
       points:res.map(p=>({s:Math.round(p.s),lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),z:+p.z.toFixed(1),grade:Math.round(p.g),r:p.r,tun:p.tun?1:0})),stations:stn,terrain:{ds:TS,offs:OFFS,z:terr},buildings:blds};
     $('#saveLine').disabled=false;
   }catch(err){log('エラー:'+err.message)}
-  $('#line').disabled=false;
+  $('#line').disabled=false;$('#lineNB').disabled=false;noB=false;
 };
+$('#lineNB').onclick=()=>{noB=true;log('建物は取得せずに進めます');$('#line').click()};
 $('#saveLine').onclick=()=>{
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(lineOut)],{type:'application/json'}));
