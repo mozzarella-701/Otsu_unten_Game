@@ -35,7 +35,8 @@ canvas{display:block}
 #eb{left:49%;top:58%;width:7.4vh;height:7.4vh;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7a6b,#c2281c 55%,#7d1510);box-shadow:0 .5vh 1vh #000a}
 #warn{position:absolute;left:6vw;top:1vh;font-size:1.9vh;color:#ffb4a8;text-shadow:0 1px 3px #000}
 #msg{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);max-width:88%;text-align:center;font-size:2.8vh;line-height:1.6;text-shadow:0 1px 6px #000;pointer-events:auto}
-#msg button{font:inherit;font-size:20px;margin-top:12px;padding:10px 28px;border:0;border-radius:8px}
+#msg button{font:inherit;font-size:2.4vh;margin:1.4vh 1vh 0;padding:1.2vh 3vh;border:0;border-radius:8px;background:#e4ecea;color:#10201e}
+#msg small{font-size:1.8vh}
 #msg table{margin:8px auto;font-size:20px;border-collapse:collapse;background:#0009}
 #msg td{padding:4px 14px}
 </style>
@@ -67,7 +68,7 @@ const msg=(h)=>{$('#msg').innerHTML=h};
 let D,P=[],T=[],S=[],L=0,LIM=[],stns=[];
 const st={s:0,v:0,pw:0,br:7,eb:false,dwell:0,idx:1,scores:[],ats:0,auto:false,done:false};
 
-fetch('keishin-line.json?v='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(start)
+fetch('keishin-line.json?v='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(showMenu)
  .catch(()=>msg('keishin-line.json が見つかりません。<br>路線データ作成ページで「路線JSONを保存」して、このフォルダにアップロードしてください。'));
 
 function basis(t){
@@ -93,12 +94,18 @@ function label(text){
 }
 
 let scene,cam,ren;
-function start(d){
-  D=d;const p0=d.points[0];
+function start(d0,up){
+  const d=up?reverseData(d0):d0;
+  D=d;const p0=d0.points[0];
   if(!d.terrain)$('#warn').textContent='景色データなし:路線データ(keishin-line.json)が古いままです';
   P=d.points.map(p=>new THREE.Vector3((p.lon-p0.lon)*Math.cos(p0.lat*RAD)*RAD*RE,p.z,-(p.lat-p0.lat)*RAD*RE));
   S=d.points.map(p=>p.s);L=S[S.length-1];
-  T=P.map((_,i)=>P[Math.min(i+1,P.length-1)].clone().sub(P[Math.max(i-1,0)]).normalize());
+  const mkT=()=>P.map((_,i)=>P[Math.min(i+1,P.length-1)].clone().sub(P[Math.max(i-1,0)]).normalize());
+  T=mkT();
+  if(up){ // 上りは反対側の線路(左側通行)を走る:複線区間では隣の線路へ横にずらす
+    P.forEach((p,i)=>{const t=T[i],r=new THREE.Vector3(-t.z,0,t.x).normalize();p.addScaledVector(r,-(d.points[i].o2||0))});
+    T=mkT();
+  }
   LIM=d.points.map(p=>p.r?Math.min(75,Math.round(4.2*Math.sqrt(Math.abs(p.r))/5)*5):75); // 曲線半径からの仮の制限速度
   stns=d.stations.slice().sort((a,b)=>a.s-b.s);
 
@@ -234,6 +241,30 @@ function second(){
   const sl=new THREE.InstancedMesh(new THREE.BoxGeometry(2.4,0.12,0.26),new THREE.MeshLambertMaterial({color:0x5a4a3a}),items.length);
   items.forEach((s,k)=>{const a=at(s),b=basis(a.t),p=a.pos.clone().addScaledVector(b.r,oAt(s));m4.makeBasis(b.r,b.u,a.t.clone().negate());m4.setPosition(p.x,p.y+0.03,p.z);sl.setMatrixAt(k,m4)});
   scene.add(sl);
+}
+
+
+function reverseData(d){
+  const n=d.points.length,Sx=d.points[n-1].s;
+  const r={...d,
+    points:d.points.map((_,k)=>{const p=d.points[n-1-k];return {...p,s:Sx-p.s,grade:-p.grade}}),
+    stations:d.stations.map(x=>({...x,s:Sx-x.s}))};
+  if(d.terrain){
+    const t=d.terrain,rn=t.z.length,z=[];
+    for(let i=0;i<rn;i++){
+      const f=Math.max(0,Sx-i*t.ds)/t.ds,i0=Math.min(rn-1,Math.floor(f)),i1=Math.min(rn-1,i0+1),w=f-i0;
+      z.push(t.z[i0].map((v,j)=>v+(t.z[i1][j]-v)*w).reverse());
+    }
+    r.terrain={ds:t.ds,offs:t.offs,z};
+  }
+  return r;
+}
+function showMenu(d){
+  const q=new URLSearchParams(location.search).get('r');
+  if(q==='up')return start(d,true);
+  if(q==='down')return start(d,false);
+  msg('<div style="font-size:3.6vh;margin-bottom:1vh">行路を選んでください</div><button onclick="pick(0)">京津線 下り<br><small>御陵 → びわ湖浜大津</small></button><button onclick="pick(1)">京津線 上り<br><small>びわ湖浜大津 → 御陵</small></button>');
+  window.pick=u=>{msg('');start(d,!!u)};
 }
 
 function gradeAt(s){const a=at(s),i=a.i;return D.points[i].grade}
