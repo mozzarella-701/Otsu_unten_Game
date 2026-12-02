@@ -159,7 +159,7 @@ function shortest(ways,sts){
   }
   if(dist[t0]===undefined)throw new Error('御陵とびわ湖浜大津の線路がつながりません(京阪の線路が途切れています)');
   const p=[t0];while(p[0]!==s0)p.unshift(prev[p[0]]);
-  return {pts:p.map(id=>pos[id]),tun:p.map((id,i)=>i>0&&!!pt[id])};
+  return {pts:p.map(id=>pos[id]),tun:p.map((id,i)=>i>0&&!!pt[id]),ids:p,ways:ok};
 }
 
 function resample(pts,step,tun){
@@ -239,6 +239,33 @@ $('#line').onclick=async()=>{
     const gm=res.reduce((m,p)=>Math.abs(p.g)>Math.abs(m)?p.g:m,0),rm=res.filter(p=>p.r).reduce((m,p)=>Math.min(m,Math.abs(p.r)),1e9);
     log('最大勾配 約'+Math.abs(gm).toFixed(0)+'‰、最小曲線半径 約'+(rm<1e9?rm+'m':'なし'));
     stn.forEach(s=>log(`  ${s.name} ${(s.s/1000).toFixed(2)}km ${s.z}m`));
+    // 複線区間:選んだ線路の隣(2.6〜7m)に並走する線路があれば、横位置(右が正)を記録
+    const XY=(la,lo)=>[(lo-lon0)*Math.cos(lat0*RAD)*RAD*R,(la-lat0)*RAD*R];
+    const ps=new Set(rt.ids),E=[];
+    for(const w of rt.ways)for(let i=1;i<w.nodes.length;i++){
+      if(ps.has(String(w.nodes[i-1]))&&ps.has(String(w.nodes[i])))continue;
+      E.push([XY(w.geom[i-1][0],w.geom[i-1][1]),XY(w.geom[i][0],w.geom[i][1])]);
+    }
+    const o2=res.map((p,i)=>{
+      const a=res[Math.max(0,i-1)],b=res[Math.min(n-1,i+1)];
+      let tx=b.x-a.x,ty=b.y-a.y;const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;
+      const rx=ty,ry=-tx;let best=null,bd=1e9;
+      for(const [A,B] of E){
+        const ex=B[0]-A[0],ey=B[1]-A[1],l2=ex*ex+ey*ey||1;
+        let u=((p.x-A[0])*ex+(p.y-A[1])*ey)/l2;u=Math.max(0,Math.min(1,u));
+        const qx=A[0]+ex*u-p.x,qy=A[1]+ey*u-p.y,d=Math.hypot(qx,qy);
+        if(d<2.6||d>7||d>=bd)continue;
+        if(Math.abs((ex*tx+ey*ty)/Math.sqrt(l2))<0.93)continue;
+        bd=d;best=(qx*rx+qy*ry)>0?d:-d;
+      }
+      return best;
+    });
+    for(let i=0;i<n;i++)if(o2[i]==null){
+      let a=i-1;while(a>=0&&o2[a]==null)a--;
+      let b=i+1;while(b<n&&o2[b]==null)b++;
+      if(a>=0&&b<n&&b-a<=5)o2[i]=o2[a]+(o2[b]-o2[a])*(i-a)/(b-a);
+    }
+    log('複線区間(隣の線路が見つかった範囲)約'+o2.filter(v=>v!=null).length*25+'m(右側 '+o2.filter(v=>v>0).length*25+'m / 左側 '+o2.filter(v=>v<0).length*25+'m)');
     log('周辺の地形を取得中…');
     const OFFS=[];for(let o=-600;o<=600;o+=40)OFFS.push(o);
     const TS=50,terr=[];
@@ -289,7 +316,7 @@ $('#line').onclick=async()=>{
     }
     log('地形 '+terr.length+'行、建物 '+blds.length+'棟');
     lineOut={line:'京津線',direction:'御陵→びわ湖浜大津',step:25,length:Math.round(L),source:out.source,
-      points:res.map(p=>({s:Math.round(p.s),lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),z:+p.z.toFixed(1),grade:Math.round(p.g),r:p.r,tun:p.tun?1:0})),stations:stn,terrain:{ds:TS,offs:OFFS,z:terr},buildings:blds};
+      points:res.map((p,i)=>({o2:o2[i]==null?null:+o2[i].toFixed(1),s:Math.round(p.s),lat:+p.lat.toFixed(6),lon:+p.lon.toFixed(6),z:+p.z.toFixed(1),grade:Math.round(p.g),r:p.r,tun:p.tun?1:0})),stations:stn,terrain:{ds:TS,offs:OFFS,z:terr},buildings:blds};
     $('#saveLine').disabled=false;
   }catch(err){log('エラー:'+err.message)}
   $('#line').disabled=false;$('#lineNB').disabled=false;noB=false;
