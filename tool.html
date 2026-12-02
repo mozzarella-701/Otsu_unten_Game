@@ -97,7 +97,7 @@ async function overpass(q,rounds=2){
   for(let k=0;k<rounds;k++)for(const u of EPS){
     try{
       log('  '+new URL(u).host+' に接続…');
-      const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),70000);
+      const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),45000);
       const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),signal:ac.signal});
       clearTimeout(tm);
       if(r.ok)return await r.json();
@@ -133,6 +133,7 @@ const R=6371000,RAD=Math.PI/180;
 const hav=(a,b)=>Math.hypot((b[1]-a[1])*Math.cos(a[0]*RAD)*RAD*R,(b[0]-a[0])*RAD*R);
 const NAMES=['御陵','京阪山科','四宮','追分','大谷','上栄町','びわ湖浜大津'];
 let lineOut=null,noB=false;
+let BC={};try{BC=JSON.parse(localStorage.getItem('otsuB')||'{}')}catch(e){}
 
 function shortest(ways,sts){
   const ok=ways.filter(w=>isK(w.tags)&&/^(rail|tram|light_rail)$/.test(w.tags.railway)&&w.nodes);
@@ -259,15 +260,22 @@ $('#line').onclick=async()=>{
       for(let i=a;i<Math.min(n,b+1);i++){const q=res[i];s0=Math.min(s0,q.lat);s1=Math.max(s1,q.lat);w0=Math.min(w0,q.lon);w1=Math.max(w1,q.lon)}
       const m=0.0013,bb=[s0-m,w0-m*1.2,s1+m,w1+m*1.2].map(v=>v.toFixed(5));
       const r=await overpass(`[out:json][timeout:25];way["building"](${bb.join(',')});out geom;`,rounds);
-      for(const e of r.elements)if(e.geometry&&e.geometry.length>=4&&!seen.has(e.id)){seen.add(e.id);bs.push(e)}
+      return r.elements.filter(e=>e.geometry&&e.geometry.length>=4).map(e=>({id:e.id,geometry:e.geometry,tags:{height:(e.tags||{}).height,'building:levels':(e.tags||{})['building:levels']}}));
     };
-    for(let a=0;a<n&&!noB;a+=CH){
-      log('  建物 '+(a/CH+1)+'/'+Math.ceil(n/CH));
-      try{await getB(a,a+CH,1)}
-      catch(err){
-        log('  混んでいるので細かく分けて再取得します');
-        for(let c=a;c<Math.min(n,a+CH);c+=10){try{await getB(c,c+10,2)}catch(e2){log('  一部の建物は取得できませんでした')}}
+    for(let a=0,k=0;a<n&&!noB;a+=CH,k++){
+      log('  建物 '+(k+1)+'/'+Math.ceil(n/CH));
+      let list=BC[k];
+      if(list)log('    (前回取得済み)');
+      else{
+        list=[];let ok=true;
+        try{list=await getB(a,a+CH,1)}
+        catch(err){
+          log('  混んでいるので細かく分けて再取得します');list=[];
+          for(let c=a;c<Math.min(n,a+CH);c+=10){try{list.push(...await getB(c,c+10,2))}catch(e2){ok=false;log('  一部の建物は取得できませんでした')}}
+        }
+        if(ok){BC[k]=list;try{localStorage.setItem('otsuB',JSON.stringify(BC))}catch(e){}}
       }
+      for(const e of list)if(!seen.has(e.id)){seen.add(e.id);bs.push(e)}
     }
     const blds=[];
     for(const e of bs){
