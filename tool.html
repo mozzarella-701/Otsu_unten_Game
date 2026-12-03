@@ -367,21 +367,65 @@ $('#line').onclick=async()=>{
         }
         ends.sort((a,b)=>a.d-b.d);
         log('四宮付近の行き止まり線 '+ends.length+'か所');
-        let k=0;
-        for(const e of ends){
-          if(k>=3)break;
-          const path=dijk(G,s0,e.id);if(!path||path.length<2)continue;
-          const rs=resample(path.map(id=>G.pos[id]),5,path.map(()=>false)),r=rs.res,m=r.length;
-          if(rs.L<30)continue;
+        const xyN=id=>XY(G.pos[id][0],G.pos[id][1]);
+        const mkPts=ids=>{
+          const rs=resample(ids.map(id=>G.pos[id]),5,ids.map(()=>false)),r=rs.res,m=r.length;
+          if(m<3||rs.L<12)return null;
           r.forEach(p=>{const xy=XY(p.lat,p.lon);p.x=xy[0];p.y=xy[1];p.z=near(p.x,p.y)[1]});
           const zs=r.map((p,i)=>{let a=0,c=0;for(let j=Math.max(0,i-3);j<=Math.min(m-1,i+3);j++){a+=r[j].z;c++}return a/c});
-          const pts=r.map((p,i)=>{
+          return r.map((p,i)=>{
             const a=r[Math.max(0,i-2)],b=r[Math.min(m-1,i+2)];
             const g=(zs[Math.min(m-1,i+2)]-zs[Math.max(0,i-2)])/((b.s-a.s)||1)*1000;
             return {s:+p.s.toFixed(1),x:+p.x.toFixed(1),y:+p.y.toFixed(1),z:+zs[i].toFixed(1),grade:Math.round(g),r:i>=2&&i<m-2?radius(r[i-2],p,r[i+2]):null};
           });
+        };
+        // 分岐点で進行方向が逆向きになる所(約100°以上の折れ)は、そのまま曲がれない。
+        // 分岐点の先へ約70m引き上げて停まり、折り返してから分岐へ入る(区間を分ける)
+        const splitLegs=path=>{
+          const legs=[];let cur=path.slice();
+          for(let guard=0;guard<3;guard++){
+            const P=cur.map(xyN);let cut=-1;
+            for(let j=1;j<cur.length-1;j++){
+              const ax=P[j][0]-P[j-1][0],ay=P[j][1]-P[j-1][1],bx=P[j+1][0]-P[j][0],by=P[j+1][1]-P[j][1];
+              const la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);
+              if(la<0.3||lb<0.3)continue;
+              if((ax*bx+ay*by)/(la*lb)<-0.17&&G.adj[cur[j]].length>=3){cut=j;break}
+            }
+            if(cut<0)break;
+            const J=cur[cut],dx=P[cut][0]-P[cut-1][0],dy=P[cut][1]-P[cut-1][1],dl=Math.hypot(dx,dy)||1;
+            let best=null,bc=-2;
+            for(const [v] of G.adj[J]){
+              if(v===cur[cut-1]||v===cur[cut+1])continue;
+              const q=xyN(v),ex=q[0]-P[cut][0],ey=q[1]-P[cut][1],c=(dx*ex+dy*ey)/(dl*(Math.hypot(ex,ey)||1));
+              if(c>bc){bc=c;best=v}
+            }
+            if(best==null||bc<0.3)break;
+            const chain=[best];let len=hav(G.pos[J],G.pos[best]),pv=J,cv=best;
+            while(len<70){
+              const nb=G.adj[cv].filter(([v])=>v!==pv);
+              if(!nb.length)break;
+              let pick=nb[0];
+              if(nb.length>1){
+                const a0=xyN(pv),a1=xyN(cv);let bb=-9;
+                for(const n of nb){const q=xyN(n[0]),c=(a1[0]-a0[0])*(q[0]-a1[0])+(a1[1]-a0[1])*(q[1]-a1[1]);if(c>bb){bb=c;pick=n}}
+              }
+              chain.push(pick[0]);len+=pick[1];pv=cv;cv=pick[0];
+            }
+            legs.push(cur.slice(0,cut+1).concat(chain));
+            cur=chain.slice().reverse().concat(cur.slice(cut));
+          }
+          legs.push(cur);
+          return legs;
+        };
+        let k=0;
+        for(const e of ends){
+          if(k>=3)break;
+          const path=dijk(G,s0,e.id);if(!path||path.length<2)continue;
+          const legPts=splitLegs(path).map(mkPts);
+          if(legPts.some(x=>!x))continue;
           k++;
-          routes.push({id:'sh'+k,name:'四宮車庫 '+k+'番線方面',step:5,vmax:25,fromName:'四宮駅',toName:'車庫'+k,points:pts});
+          log('  車庫行路'+k+':'+legPts.length+'区間(折返し'+(legPts.length-1)+'回)、全長約'+legPts.reduce((a,p)=>a+p[p.length-1].s,0).toFixed(0)+'m');
+          routes.push({id:'sh'+k,name:'四宮車庫 '+k+'番線方面',step:5,vmax:25,fromName:'四宮駅',toName:'車庫'+k,legs:legPts});
         }
         log('車庫行路 '+routes.length+'本');
       }

@@ -57,7 +57,7 @@ canvas{display:block}
   <div id="msg"></div>
   <div class="pl"></div><div class="pr"></div>
   <div id="dash">
-    <div class="lamps"><span id="lA">ATS</span><span id="lD" class="g">停車</span></div>
+    <div class="lamps"><span id="lA">ATS</span><span id="lD" class="g">停車</span><span id="lS">信号</span></div>
     <svg class="g1" id="g1" viewBox="-50 -50 100 100"></svg>
     <svg class="g2" id="g2" viewBox="-50 -50 100 100"></svg>
     <div class="scr" id="scr1"></div>
@@ -79,7 +79,7 @@ let STEP=25;
 const VMAX=75/3.6,A_MAX=3.0/3.6,V_KNEE=40/3.6,B_STEP=0.14,B_EB=1.1;
 const msg=(h)=>{$('#msg').innerHTML=h};
 let D,P=[],T=[],S=[],L=0,LIM=[],stns=[];
-const st={s:0,v:0,pw:0,br:7,eb:false,dwell:0,idx:1,scores:[],ats:0,auto:false,done:false};
+const st={s:0,v:0,pw:0,br:7,eb:false,dwell:0,idx:1,scores:[],ats:0,auto:false,done:false,brkStop:false};
 
 fetch('keishin-line.json?v='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(showMenu)
  .catch(()=>msg('keishin-line.json が見つかりません。<br>路線データ作成ページで「路線JSONを保存」して、このフォルダにアップロードしてください。'));
@@ -160,40 +160,109 @@ function start(d0,sel){
   (function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;step(dt);draw();requestAnimationFrame(loop)})(last);
 }
 
+let legList=[],legNo=0,markerObjs=[],sigs=[],sigObjs=[];
 function selectRoute(d0,main,sel){
-  let pts=main,stations=d0.stations.map(x=>({...x})),step=25,vmax=75,slow=null,shift=false;
   const flip=a=>{const Sx=a[a.length-1].s;return a.map((_,k)=>{const p=a[a.length-1-k];return {...p,s:Sx-p.s,grade:-p.grade}})};
-  if(sel.k==='up'){
-    const Sx=main[main.length-1].s;
-    pts=flip(main);shift=true;
-    stations=d0.stations.map(x=>({...x,s:Sx-x.s,p0:x.p1!=null?Sx-x.p1:null,p1:x.p0!=null?Sx-x.p0:null}));
-  }else if(sel.k==='in'||sel.k==='out'){
-    const r=sel.r;let pp=r.points.map(p=>({...p,tun:0}));
-    const Lr=pp[pp.length-1].s;let from=r.fromName,to=r.toName;
-    slow=sel.k==='in'?{from:Lr-120,to:Lr+1,v:15}:{from:-1,to:120,v:15};
-    if(sel.k==='out'){pp=flip(pp);[from,to]=[to,from]}
-    pts=pp;step=r.step;vmax=r.vmax;
-    stations=[{name:from,s:0,tgt:0},{name:to,s:Lr,tgt:Lr-6}];
-  }
   trainNo=sel.k==='down'?'C1002':sel.k==='up'?'C1005':'入換';
-  STEP=step;D={...D,points:pts};
+  legList=[];
+  if(sel.k==='down'){
+    legList.push({pts:main,stations:d0.stations.map(x=>({...x})),step:25,vmax:75,shift:false,sig:'main'});
+  }else if(sel.k==='up'){
+    const Sx=main[main.length-1].s;
+    legList.push({pts:flip(main),stations:d0.stations.map(x=>({...x,s:Sx-x.s,p0:x.p1!=null?Sx-x.p1:null,p1:x.p0!=null?Sx-x.p0:null})),step:25,vmax:75,shift:true,sig:'main'});
+  }else{
+    const r=sel.r;
+    let legs=(r.legs||[r.points]).map(a=>a.map(p=>({...p,tun:0})));
+    if(sel.k==='out')legs=legs.slice().reverse().map(flip);
+    const n=legs.length,names=[sel.k==='in'?r.fromName:r.toName];
+    for(let i=1;i<n;i++)names.push('折返し位置'+(n>2?i:''));
+    names.push(sel.k==='in'?r.toName:r.fromName);
+    legs.forEach((pts,i)=>{
+      const Lr=pts[pts.length-1].s,last=i===n-1;
+      let slow=null;
+      if(last&&sel.k==='in')slow={from:Lr-120,to:Lr+1,v:15};
+      if(i===0&&sel.k==='out')slow={from:-1,to:120,v:15};
+      const tgt=last?(sel.k==='in'?Lr-6:Lr-1):Lr-3;
+      legList.push({pts,stations:[{name:names[i],s:0,tgt:0},{name:names[i+1],s:Lr,tgt}],step:r.step,vmax:r.vmax,slow,shift:false,sig:'shunt'});
+    });
+  }
+  startLeg(0);
+}
+function startLeg(k){
+  legNo=k;const g=legList[k],pts=g.pts;
+  STEP=g.step;D={...D,points:pts};
   P=pts.map(p=>new THREE.Vector3(p.x,p.z,-p.y));S=pts.map(p=>p.s);L=S[S.length-1];T=mkT();
-  if(shift){ // 上りは反対側の線路(左側通行)を走る:複線区間では隣の線路へ横にずらす
+  if(g.shift){ // 上りは反対側の線路(左側通行)を走る:複線区間では隣の線路へ横にずらす
     P.forEach((p,i)=>{const t=T[i],r=new THREE.Vector3(-t.z,0,t.x).normalize();p.addScaledVector(r,-(pts[i].o2||0))});
     T=mkT();
   }
   LIM=pts.map(p=>{
     let v=p.r?Math.round(4.2*Math.sqrt(Math.abs(p.r))/5)*5:999;
-    v=Math.min(v,vmax);if(slow&&p.s>=slow.from&&p.s<=slow.to)v=Math.min(v,slow.v);return v;
+    v=Math.min(v,g.vmax);if(g.slow&&p.s>=g.slow.from&&p.s<=g.slow.to)v=Math.min(v,g.slow.v);return v;
   });
-  stns=stations.sort((a,b)=>a.s-b.s);
+  stns=g.stations.map(x=>({...x})).sort((a,b)=>a.s-b.s);
   stns.forEach(x=>{if(x.tgt==null)x.tgt=x.p1!=null?x.p1-2:x.s}); // 停止目標=ホームの進行方向の端の手前2m
+  markerObjs.forEach(o=>scene.remove(o));markerObjs=[];
   stns.forEach(s=>{
     const mk=new THREE.Mesh(new THREE.BoxGeometry(0.25,1.3,0.25),new THREE.MeshLambertMaterial({color:0xffc400}));
-    const am=at(s.tgt);mk.position.copy(am.pos).addScaledVector(basis(am.t).r,1.9);mk.position.y=am.pos.y+0.65;scene.add(mk);
+    const am=at(s.tgt);mk.position.copy(am.pos).addScaledVector(basis(am.t).r,1.9);mk.position.y=am.pos.y+0.65;scene.add(mk);markerObjs.push(mk);
   });
-  st.s=stns[0].tgt;
+  clearSigs();makeSigs(g);
+  st.s=stns[0].tgt;st.v=0;st.idx=1;st.dwell=4;st.auto=false;st.brkStop=false;
+  buildTims();
 }
+window.cabChange=()=>{
+  if(st.v>0.03||legNo>=legList.length-1)return;
+  startLeg(legNo+1);
+  msg('運転台を切り替えました。<br>信号が進行になったら発車します。');
+  setTimeout(()=>msg(''),4000);
+};
+
+// ---- 信号機 ----
+function clearSigs(){sigObjs.forEach(o=>scene.remove(o));sigObjs=[];sigs=[]}
+function addSig(kind,s,idx){
+  const a=at(s),b=basis(a.t),g=new THREE.Group();
+  g.position.copy(a.pos).addScaledVector(b.r,-2.7); // 左側通行なので進行方向の左に立てる
+  g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(b.r,b.u,a.t.clone().negate()));
+  const pole=new THREE.Mesh(new THREE.BoxGeometry(0.2,5,0.2),new THREE.MeshLambertMaterial({color:0x777d80}));pole.position.y=2.5;g.add(pole);
+  const head=new THREE.Mesh(new THREE.BoxGeometry(kind==='shunt'?0.8:1.5,0.6,0.25),new THREE.MeshLambertMaterial({color:0x1d2224}));head.position.set(0,5.1,0);g.add(head);
+  const defs=kind==='shunt'?[['R',0.2,0xff3b2f],['W',-0.2,0xf3f6ff]]:[['G',-0.45,0x2fe070],['Y',0,0xffc21f],['R',0.45,0xff3b2f]],lamps={};
+  defs.forEach(([k,x,c])=>{
+    const m=new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8),new THREE.MeshBasicMaterial({color:0x222222}));
+    m.position.set(x,5.1,0.18);m.userData.on=c;g.add(m);lamps[k]=m;
+  });
+  scene.add(g);sigObjs.push(g);
+  const o={kind,s,idx,state:'',lamps,passed:false};sigs.push(o);return o;
+}
+function makeSigs(g){
+  if(g.sig==='shunt'){addSig('shunt',Math.min(18,L*0.3),0);return}
+  // 本線:駅ごとに出発信号機(停止位置の少し先)、駅の手前に場内信号機、駅間は約550mごとに閉塞信号機
+  const list=[];
+  stns.forEach((x,i)=>{
+    if(i<stns.length-1)list.push({kind:'dep',s:x.tgt+8,idx:i});
+    if(i>0){const s=Math.max(30,x.tgt-250);if(s>stns[i-1].tgt+40)list.push({kind:'blk',s,idx:-1})}
+  });
+  for(let i=0;i<stns.length-1;i++){
+    const a=stns[i].tgt+8,b=Math.max(30,stns[i+1].tgt-250);
+    for(let s=a+550;s<b-250;s+=550)list.push({kind:'blk',s,idx:-1});
+  }
+  list.sort((a,b)=>a.s-b.s).forEach(x=>addSig(x.kind,x.s,x.idx));
+}
+function updSigs(){
+  for(let i=sigs.length-1;i>=0;i--){
+    const o=sigs[i];let state;
+    if(o.kind==='blk'){const nx=sigs[i+1];state=nx&&nx.state==='R'?'Y':'G'}
+    else{
+      const red=st.idx<=o.idx||(st.idx===o.idx+1&&st.dwell>0);
+      state=red?'R':(o.kind==='shunt'?'W':'G');
+    }
+    if(o.state!==state){
+      o.state=state;
+      for(const k in o.lamps)o.lamps[k].material.color.setHex(k===state?o.lamps[k].userData.on:0x222222);
+    }
+  }
+}
+function nextSig(s){return sigs.find(o=>o.s>s-0.5)}
 
 
 function terrain(){
@@ -355,25 +424,38 @@ function platformsOSM(){
 }
 
 function gradeAt(s){const a=at(s),i=a.i;return D.points[i].grade}
-function limAt(s){const i0=Math.max(0,Math.floor((s-50)/STEP)),i1=Math.min(LIM.length-1,Math.floor(s/STEP)+1);let m=75;for(let i=i0;i<=i1;i++)m=Math.min(m,LIM[i]);return m}
-function ahead(s){let m=limAt(s),dist=0;for(let d=25;d<=400;d+=25){const l=limAt(Math.min(L,s+d));if(l<m){m=l;dist=d;break}}return {m,dist}}
+function baseLim(s){const i0=Math.max(0,Math.floor((s-50)/STEP)),i1=Math.min(LIM.length-1,Math.floor(s/STEP)+1);let m=75;for(let i=i0;i<=i1;i++)m=Math.min(m,LIM[i]);return m}
+function limAt(s){
+  let m=baseLim(s);
+  const i=sigs.findIndex(o=>o.s>s-0.5),ns=i<0?null:sigs[i],ps=i<0?sigs[sigs.length-1]:sigs[i-1];
+  if(ps&&ps.state==='Y')m=Math.min(m,45);                       // 注意信号を過ぎたら次の信号まで45km/h
+  if(ns&&ns.state==='R'){const d=ns.s-s;if(d<=600)m=Math.min(m,d<=3?0:Math.round(Math.sqrt(1.5*(d-3))*3.6))} // 停止信号の手前は減速パターン
+  return m;
+}
+function ahead(s){let m=baseLim(s),dist=0;for(let d=25;d<=400;d+=25){const l=baseLim(Math.min(L,s+d));if(l<m){m=l;dist=d;break}}return {m,dist}}
 
 function step(dt){
   if(!stns.length||st.done)return;
   st.t=(st.t||0)+dt;
+  updSigs();
   const kmh=st.v*3.6,lim=limAt(st.s);
   if(!st.auto&&kmh>lim+10){st.auto=true;st.ats++;msg('ATS 速度超過!自動でブレーキがかかります');setTimeout(()=>msg(''),2500)}
   if(st.auto&&kmh<lim-3)st.auto=false;
-  let pw=(st.br>0||st.eb||st.auto||st.dwell>0)?0:st.pw;
+  let pw=(st.br>0||st.eb||st.auto||st.brkStop||st.dwell>0)?0:st.pw;
   let acc=pw/4*A_MAX*(st.v<V_KNEE?1:V_KNEE/st.v);
   acc-=9.81*gradeAt(st.s)/1000;
   if(st.v>0)acc-=0.015+0.0003*st.v;
   let nv=st.v+acc*dt;
-  const brk=st.eb?B_EB:st.auto?B_STEP*7:st.br*B_STEP;
+  const brk=(st.eb||st.brkStop)?B_EB:st.auto?B_STEP*7:st.br*B_STEP;
   if(brk>0)nv-=brk*dt;
   st.v=Math.max(0,Math.min(nv,VMAX*1.15));
   st.s=Math.min(L,st.s+st.v*dt);
-  if(st.dwell>0){st.dwell-=dt;if(st.dwell<=0)msg('')}
+  if(st.brkStop&&st.v<0.03)st.brkStop=false;
+  for(const o of sigs)if(!o.passed&&st.s>o.s+0.3){
+    o.passed=true;
+    if(o.state==='R'&&!st.brkStop){st.ats++;st.brkStop=true;msg('信号冒進!非常ブレーキ');setTimeout(()=>msg(''),2500)}
+  }
+  if(st.dwell>0){st.dwell-=dt;if(st.dwell<=0&&st.idx<stns.length)msg('')}
   const t=stns[st.idx];if(!t)return;
   const remain=t.tgt-st.s;
   if(st.v<0.03&&Math.abs(remain)<30&&st.dwell<=0){
@@ -386,6 +468,10 @@ function step(dt){
 }
 function next(){
   st.idx++;st.dwell=6;
+  if(st.idx>=stns.length&&legNo<legList.length-1){
+    msg('折返し位置に停まりました。<br>運転台を切り替えて、反対向きに進みます。<br><button onclick="cabChange()">運転台を切り替える</button>');
+    return;
+  }
   if(st.idx>=stns.length){
     st.done=true;const sum=st.scores.reduce((a,x)=>a+x.pts,0),avg=Math.round(sum/st.scores.length)-st.ats*10;
     msg('運転おつかれさまでした<table>'+st.scores.map(x=>`<tr><td>${x.name}</td><td>${x.pts<=0&&x.err<-30?'通過':(Math.abs(x.err)).toFixed(1)+'m'}</td><td>${x.pts}点</td></tr>`).join('')+`</table>ATS作動 ${st.ats}回<br>総合 ${Math.max(0,avg)}点<br><button onclick="location.reload()">もう一度</button>`);
@@ -399,11 +485,12 @@ function draw(){
   ren.render(scene,cam);
   const kmh=st.v*3.6,lim=limAt(st.s),ah=ahead(st.s),t=stns[st.idx],g=Math.round(gradeAt(st.s));
   spd.set(kmh);bc.set(800);bc.set2(st.eb?450:st.br*60);
-  const h1=`<div class="sl">制限</div><div class="sv${kmh>lim?' warn':''}">${lim}</div>`+(ah.dist?`<div class="sa">${ah.dist}m先 ${ah.m}</div>`:''),
-        h2=tims();
+  const h1=`<div class="sl">制限</div><div class="sv${kmh>lim?' warn':''}">${lim}</div>`+(ah.dist?`<div class="sa">${ah.dist}m先 ${ah.m}</div>`:'');
   if(h1!==draw.a){$('#scr1').innerHTML=h1;draw.a=h1}
-  if(h2!==draw.b){$('#scr2').innerHTML=h2;draw.b=h2}
+  updTims();
   updB();updP();
+  const ns=nextSig(st.s),key=ns?ns.state:'-';
+  if(draw.s!==key){draw.s=key;const c={R:'#e8392b',Y:'#ffc21f',G:'#2fe070',W:'#f3f6ff'}[key],el=$('#lS');el.style.background=c||'';el.style.color=c?'#111':''}
   $('#lA').classList.toggle('on',st.auto);$('#lD').classList.toggle('on',st.dwell>0||st.v<0.03);
 }
 function act(k){
@@ -457,21 +544,26 @@ const FORM=(()=>{
   });
   return h+'</svg>';
 })();
-function tims(){
+const tc={};
+const setT=(id,v)=>{if(tc[id]!==v){tc[id]=v;$('#'+id).textContent=v}};
+const tpos=x=>Math.round(Math.min(96,Math.max(4,x/Math.max(1,L)*100)));
+function buildTims(){
+  const names=stns.map((x,i)=>`<em style="left:${tpos(x.tgt)}%;top:${i%2?'2.9vh':'0'}">${x.name}</em>`).join('');
+  $('#scr2').innerHTML='<div class="th"><span>時刻</span><b id="tC"></b></div><div class="th"><span>列番</span><b id="tN"></b></div><div class="th"><span>行先</span><b id="tD"></b></div><div class="th"><span>区間</span><b id="tS"></b></div>'
+   +FORM+`<div class="tm-st"><i></i>${names}<u id="tU"></u></div><div class="tm-n" id="tX"></div><div class="tm-n" id="tG"></div>`
+   +'<div class="tm-bt">'+['出庫情報','列番設定','時計設定','冷暖設定','案内設定','地点設定'].map(x=>`<span>${x}</span>`).join('')+'</div>';
+  for(const k in tc)delete tc[k];
+}
+function updTims(){
   const t=stns[st.idx],g=Math.round(gradeAt(st.s));
   let prev=stns[0];for(const x of stns)if(x.tgt<=st.s+1)prev=x;
-  const sec=10*3600+37*60+Math.floor(st.t||0),hh=Math.floor(sec/3600)%24,mm=Math.floor(sec/60)%60;
-  const pos=x=>Math.round(Math.min(96,Math.max(4,x/Math.max(1,L)*100)));
-  const names=stns.map((x,i)=>`<em style="left:${pos(x.tgt)}%;top:${i%2?'2.9vh':'0'}">${x.name}</em>`).join('');
-  return `<div class="th"><span>時刻</span><b>${hh}時${String(mm).padStart(2,'0')}分</b></div>`
-   +`<div class="th"><span>列番</span><b>${trainNo}</b></div>`
-   +`<div class="th"><span>行先</span><b>${stns[stns.length-1].name}</b></div>`
-   +`<div class="th"><span>区間</span><b>${prev.name}${t?' → '+t.name:''}</b></div>`
-   +FORM
-   +`<div class="tm-st"><i></i>${names}<u style="left:${pos(st.s)}%"></u></div>`
-   +`<div class="tm-n">${t?`次は ${t.name}　あと ${Math.max(0,Math.round(t.tgt-st.s))} m`:'終点'}</div>`
-   +`<div class="tm-n">勾配 ${g>0?'上り ':g<0?'下り ':''}${Math.abs(g)}‰</div>`
-   +'<div class="tm-bt">'+['出庫情報','列番設定','時計設定','冷暖設定','案内設定','地点設定'].map(x=>`<span>${x}</span>`).join('')+'</div>';
+  const sec=10*3600+37*60+Math.floor(st.t||0);
+  setT('tC',`${Math.floor(sec/3600)%24}時${String(Math.floor(sec/60)%60).padStart(2,'0')}分`);
+  setT('tN',trainNo);setT('tD',stns[stns.length-1].name);
+  setT('tS',prev.name+(t?' → '+t.name:''));
+  setT('tX',t?`次は ${t.name}　あと ${Math.max(0,Math.round(t.tgt-st.s))} m`:'終点');
+  setT('tG',`勾配 ${g>0?'上り ':g<0?'下り ':''}${Math.abs(g)}‰`);
+  const p=tpos(st.s);if(tc.u!==p){tc.u=p;$('#tU').style.left=p+'%'}
 }
 </script>
 </body>
