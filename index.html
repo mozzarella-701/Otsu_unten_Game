@@ -201,7 +201,7 @@ function startLeg(k){
     v=Math.min(v,g.vmax);if(g.slow&&p.s>=g.slow.from&&p.s<=g.slow.to)v=Math.min(v,g.slow.v);return v;
   });
   stns=g.stations.map(x=>({...x})).sort((a,b)=>a.s-b.s);
-  stns.forEach(x=>{if(x.tgt==null)x.tgt=x.p1!=null?x.p1-2:x.s}); // 停止目標=ホームの進行方向の端の手前2m
+  stns.forEach(x=>{if(x.tgt==null)x.tgt=x.p1!=null?x.p1-2:x.s;x.tgt=Math.max(0,Math.min(x.tgt,L-3))}); // 停止目標=ホームの進行方向の端の手前2m(路線の終端より手前)
   markerObjs.forEach(o=>scene.remove(o));markerObjs=[];
   stns.forEach(s=>{
     const mk=new THREE.Mesh(new THREE.BoxGeometry(0.25,1.3,0.25),new THREE.MeshLambertMaterial({color:0xffc400}));
