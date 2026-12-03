@@ -33,6 +33,9 @@ canvas{display:block}
 .nt{position:absolute;left:100%;transform:translateY(-50%);font-size:1.7vh;color:#d9cfc4;margin-left:.6vh;white-space:nowrap}
 .cap{font-size:1.6vh;color:#cfc4b8}
 #slotB .nt{left:auto;right:100%;margin:0 .6vh 0 0}
+.doors{left:34%;top:66%;display:flex;gap:.5vh}
+.doors button{width:4.8vh;height:4.6vh;padding:0;border:0;border-radius:.6vh;background:#2f6fd0;color:#fff;font-family:inherit;font-size:1.45vh;line-height:1.2}
+#dC{background:#e8e4d6;color:#222}
 .plate{background:#e8e4d6;color:#222;font-size:1.5vh;padding:.2vh .8vh;border-radius:.3vh}
 .th{display:flex;gap:.8vh;white-space:nowrap}.th span{color:#8a9a9e;width:3.6vh}.th b{font-weight:400;color:#ffcc5c}
 .tm-n{margin-top:.3vh;color:#9fe;font-size:1.5vh;white-space:nowrap}
@@ -57,7 +60,7 @@ canvas{display:block}
   <div id="msg"></div>
   <div class="pl"></div><div class="pr"></div>
   <div id="dash">
-    <div class="lamps"><span id="lA">ATS</span><span id="lD" class="g">停車</span><span id="lS">信号</span></div>
+    <div class="lamps"><span id="lA">ATS</span><span id="lD" class="g">停車</span><span id="lS">信号</span><span id="lO">ドア</span></div>
     <svg class="g1" id="g1" viewBox="-50 -50 100 100"></svg>
     <svg class="g2" id="g2" viewBox="-50 -50 100 100"></svg>
     <div class="scr" id="scr1"></div>
@@ -69,6 +72,7 @@ canvas{display:block}
     <div class="plate" style="left:calc(34.5% + 5.5vh);top:.6%">805</div>
     <div class="plate" style="left:calc(34.5% + 13.5vh);top:33%;background:#f2e6a8">4連</div>
     <button id="eb" data-a="eb"></button>
+    <div class="doors"><button id="dL">左 開</button><button id="dC">閉</button><button id="dR">右 開</button></div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -79,7 +83,7 @@ let STEP=25;
 const VMAX=75/3.6,A_MAX=3.0/3.6,V_KNEE=40/3.6,B_STEP=0.14,B_EB=1.1;
 const msg=(h)=>{$('#msg').innerHTML=h};
 let D,P=[],T=[],S=[],L=0,LIM=[],stns=[];
-const st={s:0,v:0,pw:0,br:7,eb:false,dwell:0,idx:1,scores:[],ats:0,auto:false,done:false,brkStop:false};
+const st={s:0,v:0,pw:0,br:7,eb:false,dwell:0,idx:1,scores:[],ats:0,auto:false,done:false,brkStop:false,doorL:false,doorR:false,openT:0,doorDone:true,doorErr:0,finalWait:false,errs:new Set()};
 
 fetch('keishin-line.json?v='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(showMenu)
  .catch(()=>msg('keishin-line.json が見つかりません。<br>路線データ作成ページで「路線JSONを保存」して、このフォルダにアップロードしてください。'));
@@ -160,7 +164,7 @@ function start(d0,sel){
   (function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;step(dt);draw();requestAnimationFrame(loop)})(last);
 }
 
-let legList=[],legNo=0,markerObjs=[],sigs=[],sigObjs=[];
+let legList=[],legNo=0,markerObjs=[],sigs=[],sigObjs=[],needDoors=false;
 function selectRoute(d0,main,sel){
   const flip=a=>{const Sx=a[a.length-1].s;return a.map((_,k)=>{const p=a[a.length-1-k];return {...p,s:Sx-p.s,grade:-p.grade}})};
   trainNo=sel.k==='down'?'C1002':sel.k==='up'?'C1005':'入換';
@@ -169,7 +173,7 @@ function selectRoute(d0,main,sel){
     legList.push({pts:main,stations:d0.stations.map(x=>({...x})),step:25,vmax:75,shift:false,sig:'main'});
   }else if(sel.k==='up'){
     const Sx=main[main.length-1].s;
-    legList.push({pts:flip(main),stations:d0.stations.map(x=>({...x,s:Sx-x.s,p0:x.p1!=null?Sx-x.p1:null,p1:x.p0!=null?Sx-x.p0:null})),step:25,vmax:75,shift:true,sig:'main'});
+    legList.push({pts:flip(main),stations:d0.stations.map(x=>({...x,s:Sx-x.s,p0:x.p1!=null?Sx-x.p1:null,p1:x.p0!=null?Sx-x.p0:null,side:x.side?-1:0})),step:25,vmax:75,shift:true,sig:'main'});
   }else{
     const r=sel.r;
     let legs=(r.legs||[r.points]).map(a=>a.map(p=>({...p,tun:0})));
@@ -209,6 +213,7 @@ function startLeg(k){
   });
   clearSigs();makeSigs(g);
   st.s=stns[0].tgt;st.v=0;st.idx=1;st.dwell=4;st.auto=false;st.brkStop=false;
+  needDoors=g.sig==='main';st.doorL=st.doorR=false;st.doorDone=true;st.finalWait=false;st.openT=0;st.errs=new Set();
   buildTims();
 }
 window.cabChange=()=>{
@@ -253,7 +258,7 @@ function updSigs(){
     const o=sigs[i];let state;
     if(o.kind==='blk'){const nx=sigs[i+1];state=nx&&nx.state==='R'?'Y':'G'}
     else{
-      const red=st.idx<=o.idx||(st.idx===o.idx+1&&st.dwell>0);
+      const red=st.idx<=o.idx||(st.idx===o.idx+1&&(st.dwell>0||!st.doorDone));
       state=red?'R':(o.kind==='shunt'?'W':'G');
     }
     if(o.state!==state){
@@ -437,11 +442,12 @@ function ahead(s){let m=baseLim(s),dist=0;for(let d=25;d<=400;d+=25){const l=bas
 function step(dt){
   if(!stns.length||st.done)return;
   st.t=(st.t||0)+dt;
-  updSigs();
+  updSigs();updDoors(dt);
+  if(st.finalWait&&st.doorDone){st.finalWait=false;finishRun();return}
   const kmh=st.v*3.6,lim=limAt(st.s);
   if(!st.auto&&kmh>lim+10){st.auto=true;st.ats++;msg('ATS 速度超過!自動でブレーキがかかります');setTimeout(()=>msg(''),2500)}
   if(st.auto&&kmh<lim-3)st.auto=false;
-  let pw=(st.br>0||st.eb||st.auto||st.brkStop||st.dwell>0)?0:st.pw;
+  let pw=(st.br>0||st.eb||st.auto||st.brkStop||st.dwell>0||st.doorL||st.doorR||!st.doorDone)?0:st.pw;
   let acc=pw/4*A_MAX*(st.v<V_KNEE?1:V_KNEE/st.v);
   acc-=9.81*gradeAt(st.s)/1000;
   if(st.v>0)acc-=0.015+0.0003*st.v;
@@ -463,19 +469,44 @@ function step(dt){
     st.scores.push({name:t.name,err:remain,pts});
     msg(`${t.name} 停車　誤差 ${e.toFixed(1)}m ${remain>0?'手前':'行き過ぎ'}　${pts}点`);next();
   }else if(remain<-30){
-    st.scores.push({name:t.name,err:remain,pts:0});msg(`${t.name} 通過(オーバーラン)`);next();
+    st.scores.push({name:t.name,err:remain,pts:0});msg(`${t.name} 通過(オーバーラン)`);next(true);
   }
 }
-function next(){
-  st.idx++;st.dwell=6;
+const note=m=>{msg(m);setTimeout(()=>{if(!st.done)msg('')},1800)};
+const curSt=()=>stns[Math.min(Math.max(st.idx-1,0),stns.length-1)];
+function updDoors(dt){
+  if(!(st.doorL||st.doorR))return;
+  const x=curSt(),ok=!x||!x.side||(x.side<0?st.doorL:st.doorR); // ホーム側のドアが開いている間だけ乗降が進む
+  if(ok)st.openT+=dt;
+}
+function doorOpen(side){
+  if(st.v>0.03){note('走行中はドアを開けられません');return}
+  if(st.doorDone){note('ここではドアを開ける必要はありません');return}
+  const x=curSt();
+  if(side<0)st.doorL=true;else st.doorR=true;
+  if(x&&x.side&&x.side!==side&&!st.errs.has(side)){st.errs.add(side);st.doorErr++;note('反対側のドアを開けました!')}
+}
+function doorClose(){
+  if(!(st.doorL||st.doorR))return;
+  if(st.openT<6){note('乗降中です(あと'+Math.ceil(6-st.openT)+'秒)');return}
+  st.doorL=st.doorR=false;st.doorDone=true;note('ドアを閉めました');
+}
+function finishRun(){
+  st.done=true;
+  const sum=st.scores.reduce((a,x)=>a+x.pts,0),avg=Math.round(sum/st.scores.length)-st.ats*10-st.doorErr*10;
+  msg('運転おつかれさまでした<table>'+st.scores.map(x=>`<tr><td>${x.name}</td><td>${x.pts<=0&&x.err<-30?'通過':(Math.abs(x.err)).toFixed(1)+'m'}</td><td>${x.pts}点</td></tr>`).join('')+`</table>ATS作動 ${st.ats}回${st.doorErr?`　ドア扱いのミス ${st.doorErr}回`:''}<br>総合 ${Math.max(0,avg)}点<br><button onclick="location.reload()">もう一度</button>`);
+}
+function next(pass){
+  st.idx++;
+  if(needDoors&&!pass&&st.idx<stns.length){st.dwell=0;st.doorDone=false;st.openT=0;st.errs=new Set()}else st.dwell=pass?2:6;
   if(st.idx>=stns.length&&legNo<legList.length-1){
     msg('折返し位置に停まりました。<br>運転台を切り替えて、反対向きに進みます。<br><button onclick="cabChange()">運転台を切り替える</button>');
     return;
   }
   if(st.idx>=stns.length){
-    st.done=true;const sum=st.scores.reduce((a,x)=>a+x.pts,0),avg=Math.round(sum/st.scores.length)-st.ats*10;
-    msg('運転おつかれさまでした<table>'+st.scores.map(x=>`<tr><td>${x.name}</td><td>${x.pts<=0&&x.err<-30?'通過':(Math.abs(x.err)).toFixed(1)+'m'}</td><td>${x.pts}点</td></tr>`).join('')+`</table>ATS作動 ${st.ats}回<br>総合 ${Math.max(0,avg)}点<br><button onclick="location.reload()">もう一度</button>`);
-  }else setTimeout(()=>{if(!st.done&&st.dwell>0)msg('')},3500);
+    if(needDoors&&!pass){st.finalWait=true;st.doorDone=false;st.openT=0;st.errs=new Set();note('終点です。ドアを開けて、お客様の降車を待ちます');return}
+    finishRun();
+  }else setTimeout(()=>{if(!st.done)msg('')},3500);
 }
 
 function draw(){
@@ -489,6 +520,7 @@ function draw(){
   if(h1!==draw.a){$('#scr1').innerHTML=h1;draw.a=h1}
   updTims();
   updB();updP();
+  $('#lO').classList.toggle('on',st.doorL||st.doorR);
   const ns=nextSig(st.s),key=ns?ns.state:'-';
   if(draw.s!==key){draw.s=key;const c={R:'#e8392b',Y:'#ffc21f',G:'#2fe070',W:'#f3f6ff'}[key],el=$('#lS');el.style.background=c||'';el.style.color=c?'#111':''}
   $('#lA').classList.toggle('on',st.auto);$('#lD').classList.toggle('on',st.dwell>0||st.v<0.03);
@@ -501,6 +533,9 @@ function act(k){
   else if(k==='eb'){st.eb=true;st.br=7;st.pw=0}
 }
 $('#eb').addEventListener('pointerdown',e=>{e.preventDefault();act('eb')});
+$('#dL').addEventListener('pointerdown',e=>{e.preventDefault();doorOpen(-1)});
+$('#dR').addEventListener('pointerdown',e=>{e.preventDefault();doorOpen(1)});
+$('#dC').addEventListener('pointerdown',e=>{e.preventDefault();doorClose()});
 addEventListener('keydown',e=>{const m={ArrowUp:'p+',ArrowDown:'p-',ArrowRight:'b+',ArrowLeft:'b-',' ':'eb'}[e.key];if(m){e.preventDefault();act(m)}});
 
 function dial(sel,max,major,minor,every,unit){
@@ -561,8 +596,9 @@ function updTims(){
   setT('tC',`${Math.floor(sec/3600)%24}時${String(Math.floor(sec/60)%60).padStart(2,'0')}分`);
   setT('tN',trainNo);setT('tD',stns[stns.length-1].name);
   setT('tS',prev.name+(t?' → '+t.name:''));
-  setT('tX',t?`次は ${t.name}　あと ${Math.max(0,Math.round(t.tgt-st.s))} m`:'終点');
-  setT('tG',`勾配 ${g>0?'上り ':g<0?'下り ':''}${Math.abs(g)}‰`);
+  const cs=curSt(),wait=needDoors&&!st.doorDone,sd=cs&&cs.side?(cs.side<0?'左':'右')+'側':'';
+  setT('tX',wait?((st.doorL||st.doorR)?'乗降中 ドアを閉めて下さい':`${sd}のドアを開けて下さい`):(t?`次は ${t.name}　あと ${Math.max(0,Math.round(t.tgt-st.s))} m`:'終点'));
+  setT('tG',`勾配 ${g>0?'上り ':g<0?'下り ':''}${Math.abs(g)}‰　ドア ${st.doorL&&st.doorR?'両開':st.doorL?'左開':st.doorR?'右開':'閉'}`);
   const p=tpos(st.s);if(tc.u!==p){tc.u=p;$('#tU').style.left=p+'%'}
 }
 </script>

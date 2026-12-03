@@ -310,14 +310,14 @@ $('#line').onclick=async()=>{
     const near=(x,y)=>{
       let m=1e9,k=0;
       for(let i=0;i<n;i++){const d=Math.hypot(res[i].x-x,res[i].y-y);if(d<m){m=d;k=i}}
-      let bd=m,bs=res[k].s;
+      let bd=m,bs=res[k].s,lat=0;
       for(const j of [k-1,k]){
         if(j<0||j+1>=n)continue;
         const A=res[j],B=res[j+1],ex=B.x-A.x,ey=B.y-A.y,l2=ex*ex+ey*ey||1,u=Math.max(0,Math.min(1,((x-A.x)*ex+(y-A.y)*ey)/l2));
         const d=Math.hypot(A.x+ex*u-x,A.y+ey*u-y);
-        if(d<=bd){bd=d;bs=A.s+u*(B.s-A.s)}
+        if(d<=bd){bd=d;bs=A.s+u*(B.s-A.s);const l=Math.sqrt(l2),tx=ex/l,ty=ey/l;lat=(x-(A.x+ex*u))*ty-(y-(A.y+ey*u))*tx}
       }
-      return [bd,res[k].z,bs];
+      return [bd,res[k].z,bs,lat]; // lat:主線から見て右が正
     };
     const EIdx=new Map();EI.forEach(([w,i],k)=>EIdx.set(w.id+':'+i,k));
     const tracks=[];
@@ -351,7 +351,8 @@ $('#line').onclick=async()=>{
       const dn=dense.map(q=>near(q[0],q[1]));
       let ss=dn.filter(v=>v[0]<=3.4).map(v=>v[2]);
       if(ss.length<2)ss=dn.filter(v=>v[0]<=5).map(v=>v[2]);
-      plats.push({pts:xy.map((q,k)=>[+q[0].toFixed(1),+q[1].toFixed(1),+nr[k][1].toFixed(1)]),closed,ext:ss.length>=2?[Math.min(...ss),Math.max(...ss)]:null});
+      const ls=dn.filter(v=>v[0]<=3.4).map(v=>v[3]),side=ls.length?(ls.reduce((a,b)=>a+b,0)/ls.length>0?1:-1):0;
+      plats.push({pts:xy.map((q,k)=>[+q[0].toFixed(1),+q[1].toFixed(1),+nr[k][1].toFixed(1)]),closed,side,ext:ss.length>=2?[Math.min(...ss),Math.max(...ss)]:null});
     }
     for(const st of stn){
       let bp=null,bm=1e9;
@@ -360,7 +361,7 @@ $('#line').onclick=async()=>{
         let a=bp.ext[0],b=bp.ext[1];
         const raw=Math.round(b-a);
         if(b-a<55){a=st.s-35;b=st.s+35}
-        st.p0=Math.round(Math.max(0,a));st.p1=Math.round(Math.min(res[n-1].s,b));
+        st.p0=Math.round(Math.max(0,a));st.p1=Math.round(Math.min(res[n-1].s,b));st.side=bp.side;
         log('  ホーム '+st.name+' '+st.p0+'〜'+st.p1+'m'+(raw<55?'(取得できた長さ'+raw+'mが短いので、駅の位置を中心に補正)':''));
       }
     }
