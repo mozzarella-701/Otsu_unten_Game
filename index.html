@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>大津線 運転体験(京津線・御陵→びわ湖浜大津)</title>
 <style>
@@ -46,6 +47,7 @@ canvas{display:block}
 .tm-bt{position:absolute;left:.4vh;right:.4vh;bottom:.4vh;display:flex;gap:.3vh}
 .tm-bt span{flex:1;background:#2b62c9;color:#dbe8ff;font-size:.95vh;text-align:center;padding:.3vh 0;white-space:nowrap;overflow:hidden}
 #eb{left:49%;top:58%;width:7.4vh;height:7.4vh;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7a6b,#c2281c 55%,#7d1510);box-shadow:0 .5vh 1vh #000a}
+#ver{position:absolute;right:6vw;top:1vh;font-size:1.6vh;color:#ffffffb0;text-shadow:0 1px 3px #000}
 #warn{position:absolute;left:6vw;top:1vh;font-size:1.9vh;color:#ffb4a8;text-shadow:0 1px 3px #000}
 #msg{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);max-width:88%;text-align:center;font-size:2.8vh;line-height:1.6;text-shadow:0 1px 6px #000;pointer-events:auto}
 #msg button{font:inherit;font-size:2.4vh;margin:1.4vh 1vh 0;padding:1.2vh 3vh;border:0;border-radius:8px;background:#e4ecea;color:#10201e}
@@ -57,6 +59,7 @@ canvas{display:block}
 <body>
 <div id="hud">
   <div id="warn"></div>
+  <div id="ver">版:ドア対応 12/03</div>
   <div id="msg"></div>
   <div class="pl"></div><div class="pr"></div>
   <div id="dash">
