@@ -73,7 +73,7 @@ canvas{display:block}
 <body>
 <div id="hud">
   <div id="warn"></div>
-  <div id="ver">版:対向列車 12/04</div>
+  <div id="ver">版:800系モデル第2版 12/05</div>
   <div id="tp" class="ap"><div class="ar"><span>現在時刻</span><b id="pC"></b></div><div class="ar"><span id="pL">到着目標</span><b id="pT"></b></div><div class="ar big"><span>停車位置まで</span><b id="pD"></b></div></div>
   <div id="tc" class="ap"><span>次の停車駅</span><b id="pN"></b><i id="pB">停車</i><small id="pS"></small></div>
   <button id="pz">一時停止</button>
@@ -633,70 +633,95 @@ function next(pass){
 }
 
 // ================= 対向列車(すれ違い):800系4両編成をダイヤの時刻どおりに走らせる =================
-const CAR_L=16.5,CAR_G=0.6,CAR_W=2.5,DEST_EN={'浜大津':'Hamaotsu','四宮':'Shinomiya','太秦天神川':'Uzumasa Tenjingawa','御陵':'Misasagi','山科':'Yamashina','追分':'Oiwake','大谷':'Otani','上栄町':'Kamisakaemachi'};
+// ---- 設計データ(写真から測定)を使った800系 ----
+const SPEC={"side":{"801":{"spec":[{"t":"rect","x":-10,"y":0,"w":578,"h":89,"fill":"#136a61","stroke":null,"sw":1,"rx":4},{"t":"rect","x":-10,"y":0,"w":578,"h":10,"fill":"#1d7c76","stroke":null,"sw":1,"rx":4},{"t":"rect","x":-10,"y":0,"w":578,"h":3,"fill":"#dedace","stroke":null,"sw":1,"rx":0},{"t":"rect","x":-10,"y":68,"w":578,"h":21,"fill":"#fafbfb","stroke":null,"sw":1,"rx":0},{"t":"rect","x":-10,"y":75,"w":578,"h":1,"fill":"#b0b4b6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":-10,"y":62,"w":578,"h":6,"fill":"#e6f2a6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":152,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":154,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":196,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":198,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":336,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":338,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":380,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":382,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":519,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":521,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":74.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":98,"y1":21,"x2":98,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":76.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":103.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":260.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":284,"y1":21,"x2":284,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":262.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":289.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":444.0,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":467.5,"y1":21,"x2":467.5,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":446.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":473.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":20,"y":21,"w":28,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"rect","x":25,"y":26,"w":18,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":-10,"y":16,"w":25,"h":45,"fill":"#10171a","stroke":null,"sw":1,"rx":5},{"t":"rect","x":196,"y":12,"w":36,"h":8,"fill":"#0e1417","stroke":null,"sw":1,"rx":1},{"t":"rect","x":199,"y":15,"w":16,"h":2.5,"fill":"#ff7a5c","stroke":null,"sw":1,"rx":0},{"t":"rect","x":495,"y":28,"w":15,"h":10,"fill":"#2a7fd4","stroke":null,"sw":1,"rx":1.5},{"t":"text","x":25,"y":16,"s":"KEIHAN","size":9,"fill":"#fff","anchor":"start","weight":"700","sp":0.6},{"t":"text","x":360,"y":82,"s":"@NUM@","size":8.5,"fill":"#5a5f62","anchor":"start","weight":"400","sp":0,"id":"num"},{"t":"rect","x":152,"y":-7,"w":128,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":340,"y":-7,"w":128,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":57,"y":-7,"w":45,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5}],"xl":-10,"xr":568,"roofac":[[152,280],[340,468],[57,102]],"pan":null,"cab":"L"},"851":{"spec":[{"t":"rect","x":0,"y":0,"w":568,"h":89,"fill":"#136a61","stroke":null,"sw":1,"rx":4},{"t":"rect","x":0,"y":0,"w":568,"h":10,"fill":"#1d7c76","stroke":null,"sw":1,"rx":4},{"t":"rect","x":0,"y":0,"w":568,"h":3,"fill":"#dedace","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":68,"w":568,"h":21,"fill":"#fafbfb","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":75,"w":568,"h":1,"fill":"#b0b4b6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":62,"w":568,"h":6,"fill":"#e6f2a6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":12,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":14,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":152,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":154,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":196,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":198,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":336,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":338,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":380,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":382,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":519,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":521,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":74.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":98,"y1":21,"x2":98,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":76.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":103.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":260.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":284,"y1":21,"x2":284,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":262.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":289.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":444.0,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":467.5,"y1":21,"x2":467.5,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":446.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":473.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":196,"y":12,"w":36,"h":8,"fill":"#0e1417","stroke":null,"sw":1,"rx":1},{"t":"rect","x":199,"y":15,"w":16,"h":2.5,"fill":"#ff7a5c","stroke":null,"sw":1,"rx":0},{"t":"rect","x":500,"y":28,"w":14,"h":10,"fill":"#2a7fd4","stroke":null,"sw":1,"rx":1.5},{"t":"text","x":360,"y":82,"s":"@NUM@","size":8.5,"fill":"#5a5f62","anchor":"start","weight":"400","sp":0,"id":"num"},{"t":"rect","x":151,"y":-7,"w":130,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":339,"y":-7,"w":130,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":1,"y":-8,"w":25,"h":8,"fill":"#b9b3a8","stroke":"#8a8478","sw":1,"rx":0},{"t":"poly","pts":[[11,-8],[35,-24],[31,-27]],"fill":null,"stroke":"#444","sw":2.5}],"xl":0,"xr":568,"roofac":[[151,281],[339,469]],"pan":[1,26],"cab":null},"852":{"spec":[{"t":"rect","x":0,"y":0,"w":568,"h":89,"fill":"#136a61","stroke":null,"sw":1,"rx":4},{"t":"rect","x":0,"y":0,"w":568,"h":10,"fill":"#1d7c76","stroke":null,"sw":1,"rx":4},{"t":"rect","x":0,"y":0,"w":568,"h":3,"fill":"#dedace","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":68,"w":568,"h":21,"fill":"#fafbfb","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":75,"w":568,"h":1,"fill":"#b0b4b6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":62,"w":568,"h":6,"fill":"#e6f2a6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":13,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":15,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":152,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":154,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":197,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":199,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":336,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":338,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":380,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":382,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":519,"y":23,"w":36.5,"h":35,"fill":"#cfe0e0","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":74.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":98,"y1":21,"x2":98,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":76.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":103.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":260.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":284,"y1":21,"x2":284,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":262.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":289.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":444.0,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":467.5,"y1":21,"x2":467.5,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":446.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":473.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":196,"y":12,"w":36,"h":8,"fill":"#0e1417","stroke":null,"sw":1,"rx":1},{"t":"rect","x":199,"y":15,"w":16,"h":2.5,"fill":"#ff7a5c","stroke":null,"sw":1,"rx":0},{"t":"rect","x":58,"y":28,"w":12,"h":10,"fill":"#2a7fd4","stroke":null,"sw":1,"rx":1.5},{"t":"text","x":360,"y":82,"s":"@NUM@","size":8.5,"fill":"#5a5f62","anchor":"start","weight":"400","sp":0,"id":"num"},{"t":"rect","x":95,"y":-7,"w":128,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":283,"y":-7,"w":127,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":498,"y":-8,"w":26,"h":8,"fill":"#b9b3a8","stroke":"#8a8478","sw":1,"rx":0},{"t":"poly","pts":[[508,-8],[532,-24],[528,-27]],"fill":null,"stroke":"#444","sw":2.5}],"xl":0,"xr":568,"roofac":[[95,223],[283,410]],"pan":[498,568],"cab":null},"802":{"spec":[{"t":"rect","x":0,"y":0,"w":578,"h":89,"fill":"#136a61","stroke":null,"sw":1,"rx":4},{"t":"rect","x":0,"y":0,"w":578,"h":10,"fill":"#1d7c76","stroke":null,"sw":1,"rx":4},{"t":"rect","x":0,"y":0,"w":578,"h":3,"fill":"#dedace","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":68,"w":578,"h":21,"fill":"#fafbfb","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":75,"w":578,"h":1,"fill":"#b0b4b6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":0,"y":62,"w":578,"h":6,"fill":"#e6f2a6","stroke":null,"sw":1,"rx":0},{"t":"rect","x":12,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":14,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":152,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":154,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":196,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":198,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":336,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":338,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":380,"y":23,"w":36.5,"h":35,"fill":"#3d5056","stroke":"#c4d8d3","sw":2.2,"rx":3},{"t":"rect","x":382,"y":25,"w":32.5,"h":7,"fill":"#6c858b","stroke":null,"sw":1,"rx":0},{"t":"rect","x":74.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":98,"y1":21,"x2":98,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":76.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":103.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":260.5,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":284,"y1":21,"x2":284,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":262.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":289.5,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":444.0,"y":21,"w":47,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"line","x1":467.5,"y1":21,"x2":467.5,"y2":88,"stroke":"#242923","sw":1.4},{"t":"rect","x":446.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":473.0,"y":26,"w":16,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":513,"y":21,"w":35,"h":67,"fill":null,"stroke":"#242923","sw":1.4,"rx":2},{"t":"rect","x":520,"y":26,"w":20,"h":32,"fill":"#3d5056","stroke":"#c4d8d3","sw":1.8,"rx":4},{"t":"rect","x":552,"y":16,"w":26,"h":45,"fill":"#10171a","stroke":null,"sw":1,"rx":5},{"t":"rect","x":196,"y":12,"w":36,"h":8,"fill":"#0e1417","stroke":null,"sw":1,"rx":1},{"t":"rect","x":199,"y":15,"w":16,"h":2.5,"fill":"#ff7a5c","stroke":null,"sw":1,"rx":0},{"t":"rect","x":57,"y":28,"w":12,"h":10,"fill":"#2a7fd4","stroke":null,"sw":1,"rx":1.5},{"t":"text","x":514,"y":16,"s":"KEIHAN","size":9,"fill":"#fff","anchor":"start","weight":"700","sp":0.6},{"t":"text","x":360,"y":82,"s":"@NUM@","size":8.5,"fill":"#5a5f62","anchor":"start","weight":"400","sp":0,"id":"num"},{"t":"rect","x":94,"y":-7,"w":128,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":282,"y":-7,"w":127,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5},{"t":"rect","x":457,"y":-7,"w":47,"h":7,"fill":"#e3d8c6","stroke":"#bdb09b","sw":1,"rx":1.5}],"xl":0,"xr":578,"roofac":[[94,222],[282,409],[457,504]],"pan":null,"cab":"R"}},"front":[{"t":"poly","pts":[[121,394],[144,288],[258,152],[430,118],[606,108],[1061,108],[1212,144],[1318,265],[1333,394],[1333,1385],[1290,1440],[1288,1700],[1242,1742],[240,1742],[167,1700],[152,1455],[121,1385]],"fill":"#eceeef","stroke":null,"sw":1},{"t":"rect","x":333,"y":72,"w":220,"h":40,"fill":"#e3d8c6","stroke":"#bdb09b","sw":3,"rx":6},{"t":"rect","x":894,"y":72,"w":212,"h":40,"fill":"#e3d8c6","stroke":"#bdb09b","sw":3,"rx":6},{"t":"rect","x":733,"y":44,"w":13,"h":30,"fill":"#f1f1ee","stroke":"#b5b5b0","sw":2,"rx":4},{"t":"rect","x":775,"y":44,"w":13,"h":30,"fill":"#f1f1ee","stroke":"#b5b5b0","sw":2,"rx":4},{"t":"path","d":"M121,336 C121,235 172,160 290,128 C400,104 500,100 640,100 L1040,100 C1180,100 1318,168 1333,336 L1333,300 L1308,288 L252,283 L121,336Z","fill":"#16806a","stroke":null,"sw":1},{"t":"path","d":"M150,262 C190,190 260,150 330,132 C430,108 520,106 640,106 L1040,106 C1150,106 1250,140 1310,250 C1250,180 1160,150 1040,142 L640,142 C520,142 430,146 340,168 C270,186 210,220 150,262Z","fill":"#2aab8c","stroke":null,"sw":1},{"t":"poly","pts":[[121,336],[250,286],[250,992],[121,962]],"fill":"#10171a","stroke":null,"sw":1},{"t":"poly","pts":[[1308,286],[1333,336],[1333,962],[1308,998]],"fill":"#10171a","stroke":null,"sw":1},{"t":"rect","x":252,"y":283,"w":375,"h":709,"fill":"#0f1518","stroke":"#3a4146","sw":6,"rx":10},{"t":"rect","x":637,"y":286,"w":669,"h":712,"fill":"#0e1316","stroke":"#3a4146","sw":6,"rx":10},{"t":"rect","x":121,"y":958,"w":124,"h":46,"fill":"#14705c","stroke":null,"sw":1,"rx":0},{"t":"rect","x":121,"y":1004,"w":124,"h":52,"fill":"#a9d63a","stroke":null,"sw":1,"rx":0},{"t":"rect","x":1215,"y":1010,"w":118,"h":52,"fill":"#a9d63a","stroke":null,"sw":1,"rx":0},{"t":"rect","x":121,"y":1056,"w":124,"h":330,"fill":"#eef0f0","stroke":null,"sw":1,"rx":0},{"t":"rect","x":1230,"y":1062,"w":103,"h":324,"fill":"#e6e8e9","stroke":null,"sw":1,"rx":0},{"t":"path","d":"M245,1000 L1230,1000 L1230,1190 L245,1190Z","fill":"#b4babe","stroke":null,"sw":1},{"t":"path","d":"M245,1000 L1230,1000 L1230,1186 Q737,1362 245,1182Z","fill":"#4b5157","stroke":null,"sw":1},{"t":"path","d":"M245,1000 L1230,1000 L1230,1068 Q737,1215 245,1062Z","fill":"#12181b","stroke":null,"sw":1},{"t":"rect","x":244,"y":281,"w":383,"h":1067,"fill":null,"stroke":"#6e757a","sw":4,"rx":6},{"t":"line","x1":629,"y1":283,"x2":629,"y2":1348,"stroke":"#2a2f33","sw":5},{"t":"ell","cx":344,"cy":341,"rx":34,"ry":52,"fill":"#fff3c0"},{"t":"ell","cx":344,"cy":341,"rx":19,"ry":34,"fill":"#ffffff"},{"t":"ell","cx":1117,"cy":345,"rx":34,"ry":52,"fill":"#fff3c0"},{"t":"ell","cx":1117,"cy":345,"rx":19,"ry":34,"fill":"#ffffff"},{"t":"poly","pts":[[549,308],[520,368],[578,368]],"fill":"#35c96a","stroke":null,"sw":1},{"t":"line","x1":530,"y1":338,"x2":568,"y2":338,"stroke":"#0e1316","sw":4},{"t":"line","x1":524,"y1":355,"x2":574,"y2":355,"stroke":"#0e1316","sw":4},{"t":"rect","x":700,"y":292,"w":285,"h":100,"fill":"#12181b","stroke":null,"sw":1,"rx":6},{"t":"text","x":843,"y":348,"s":"@DEST@","size":58,"fill":"#ff5a4a","anchor":"middle","weight":"700","sp":16,"id":"dest"},{"t":"text","x":843,"y":384,"s":"@EN@","size":26,"fill":"#ff7a68","anchor":"middle","weight":"400","sp":1,"id":"en"},{"t":"line","x1":402,"y1":1045,"x2":583,"y2":606,"stroke":"#1b1f22","sw":9},{"t":"line","x1":417,"y1":1045,"x2":598,"y2":598,"stroke":"#1b1f22","sw":5},{"t":"line","x1":925,"y1":1043,"x2":655,"y2":826,"stroke":"#1b1f22","sw":9},{"t":"line","x1":905,"y1":1052,"x2":640,"y2":840,"stroke":"#1b1f22","sw":5},{"t":"poly","pts":[[651,1046],[688,1046],[651,1100]],"fill":"#e0443a","stroke":null,"sw":1},{"t":"poly","pts":[[651,1100],[688,1060],[688,1100]],"fill":"#2aa395","stroke":null,"sw":1},{"t":"text","x":700,"y":1090,"s":"KEIHAN","size":46,"fill":"#f2f4f5","anchor":"start","weight":"700","sp":3},{"t":"text","x":700,"y":1114,"s":"Keihan Railway","size":19,"fill":"#dfe3e5","anchor":"start","weight":"400","sp":1},{"t":"text","x":644,"y":1222,"s":"@NUM@","size":86,"fill":"#d5dadd","anchor":"start","weight":"500","sp":1,"id":"num"},{"t":"rect","x":288,"y":1114,"w":167,"h":113,"fill":"#1c2327","stroke":"#6a7075","sw":4,"rx":16},{"t":"line","x1":298,"y1":1136,"x2":445,"y2":1136,"stroke":"#2e373c","sw":3},{"t":"line","x1":298,"y1":1150,"x2":445,"y2":1150,"stroke":"#2e373c","sw":3},{"t":"line","x1":298,"y1":1164,"x2":445,"y2":1164,"stroke":"#2e373c","sw":3},{"t":"line","x1":298,"y1":1178,"x2":445,"y2":1178,"stroke":"#2e373c","sw":3},{"t":"line","x1":298,"y1":1192,"x2":445,"y2":1192,"stroke":"#2e373c","sw":3},{"t":"line","x1":298,"y1":1206,"x2":445,"y2":1206,"stroke":"#2e373c","sw":3},{"t":"rect","x":1000,"y":1128,"w":160,"h":107,"fill":"#1c2327","stroke":"#6a7075","sw":4,"rx":16},{"t":"line","x1":1010,"y1":1150,"x2":1150,"y2":1150,"stroke":"#2e373c","sw":3},{"t":"line","x1":1010,"y1":1164,"x2":1150,"y2":1164,"stroke":"#2e373c","sw":3},{"t":"line","x1":1010,"y1":1178,"x2":1150,"y2":1178,"stroke":"#2e373c","sw":3},{"t":"line","x1":1010,"y1":1192,"x2":1150,"y2":1192,"stroke":"#2e373c","sw":3},{"t":"line","x1":1010,"y1":1206,"x2":1150,"y2":1206,"stroke":"#2e373c","sw":3},{"t":"line","x1":1010,"y1":1220,"x2":1150,"y2":1220,"stroke":"#2e373c","sw":3},{"t":"rect","x":250,"y":1273,"w":38,"h":68,"fill":"#d6dadc","stroke":"#8a9094","sw":3,"rx":6},{"t":"rect","x":1136,"y":1280,"w":43,"h":73,"fill":"#d6dadc","stroke":"#8a9094","sw":3,"rx":6},{"t":"rect","x":121,"y":1385,"w":1212,"h":55,"fill":"#14171a","stroke":null,"sw":1,"rx":0},{"t":"poly","pts":[[152,1440],[1288,1440],[1288,1700],[1242,1742],[240,1742],[167,1700]],"fill":"#dfe3e4","stroke":null,"sw":1},{"t":"poly","pts":[[152,1440],[640,1440],[560,1742],[240,1742],[167,1700]],"fill":"#c9cfd2","stroke":null,"sw":1},{"t":"rect","x":433,"y":1418,"w":567,"h":189,"fill":"#0e1113","stroke":null,"sw":1,"rx":50},{"t":"rect","x":598,"y":1401,"w":250,"h":91,"fill":"#cfcac0","stroke":"#8d887e","sw":4,"rx":8},{"t":"rect","x":640,"y":1420,"w":60,"h":50,"fill":"#9a958a","stroke":null,"sw":1,"rx":0},{"t":"line","x1":700,"y1":1492,"x2":660,"y2":1560,"stroke":"#444","sw":6},{"t":"line","x1":740,"y1":1492,"x2":760,"y2":1640,"stroke":"#444","sw":6},{"t":"rect","x":151,"y":1447,"w":133,"h":17,"fill":"#ffb12e","stroke":null,"sw":1,"rx":3},{"t":"rect","x":1151,"y":1456,"w":133,"h":17,"fill":"#ffb12e","stroke":null,"sw":1,"rx":3}]};
+// 設計データ(SPEC)を canvas に描く。mirror=true は左右反転(文字は反転しない)
+function drawSpec(ctx,spec,o){
+  const sx=o.sx,sy=o.sy,vars=o.vars||{};
+  ctx.save();
+  if(o.mirror)ctx.setTransform(-sx,0,0,sy,o.W+o.x0*sx,-o.y0*sy);else ctx.setTransform(sx,0,0,sy,-o.x0*sx,-o.y0*sy);
+  const rr=(x,y,w,h,r)=>{r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()};
+  for(const p of spec){
+    ctx.lineJoin='round';
+    if(p.t==='rect'){rr(p.x,p.y,p.w,p.h,p.rx||0);if(p.fill){ctx.fillStyle=p.fill;ctx.fill()}if(p.stroke){ctx.strokeStyle=p.stroke;ctx.lineWidth=p.sw;ctx.stroke()}}
+    else if(p.t==='poly'){ctx.beginPath();p.pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();if(p.fill){ctx.fillStyle=p.fill;ctx.fill()}if(p.stroke){ctx.strokeStyle=p.stroke;ctx.lineWidth=p.sw;ctx.stroke()}}
+    else if(p.t==='path'){const q=new Path2D(p.d);if(p.fill){ctx.fillStyle=p.fill;ctx.fill(q)}if(p.stroke){ctx.strokeStyle=p.stroke;ctx.lineWidth=p.sw;ctx.stroke(q)}}
+    else if(p.t==='ell'){ctx.beginPath();ctx.ellipse(p.cx,p.cy,p.rx,p.ry,0,0,7);ctx.fillStyle=p.fill;ctx.fill()}
+    else if(p.t==='line'){ctx.beginPath();ctx.moveTo(p.x1,p.y1);ctx.lineTo(p.x2,p.y2);ctx.strokeStyle=p.stroke;ctx.lineWidth=p.sw;ctx.lineCap='round';ctx.stroke()}
+    else if(p.t==='text'){
+      const s=p.id&&vars[p.id]!=null?vars[p.id]:p.s;
+      ctx.save();ctx.translate(p.x,p.y);if(o.mirror)ctx.scale(-1,1);
+      ctx.font=`${p.weight} ${p.size}px "Hiragino Sans","Noto Sans CJK JP",sans-serif`;ctx.fillStyle=p.fill;ctx.textAlign=p.anchor==='middle'?'center':(o.mirror?'right':'left');
+      try{ctx.letterSpacing=(p.sp||0)+'px'}catch(e){}
+      ctx.fillText(s,0,0);ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+// 側面: 屋根の縁の上端(y=0)〜車体の下端(y=89)・車体の端〜端 を 1枚の絵にする
+function sideCanvas(key,num,mirror){
+  const d=SPEC.side[key],c=document.createElement('canvas'),W=1024,sx=W/(d.xr-d.xl),H=Math.round(89*sx);
+  c.width=W;c.height=H;
+  drawSpec(c.getContext('2d'),d.spec,{x0:d.xl,y0:0,sx,sy:sx,mirror,W,vars:{num}});
+  return c;
+}
+// 正面: 屋根の上〜スカートの下までを透明な背景に描く(切り出し範囲は x121〜1333・y98〜1742)
+function frontCanvas(dest,en,num){
+  const c=document.createElement('canvas'),W=512,sx=W/1212,H=Math.round(1644*sx);
+  c.width=W;c.height=H;
+  const g=c.getContext('2d');
+  g.save();g.beginPath();SPEC.front.length&&0;g.restore();
+  drawSpec(g,SPEC.front,{x0:121,y0:98,sx,sy:sx,mirror:false,W,vars:{dest,en,num}});
+  return c;
+}
+
+const PXM=34.42,CAR_G=0.6,CAR_TYPES=['801','851','852','802'];  // 側面写真 34.42px/m(車体長16.5mを基準)
+const oppLens=CAR_TYPES.map(k=>(SPEC.side[k].xr-SPEC.side[k].xl)/PXM);
+const OFF=oppLens.map((l,i)=>oppLens.slice(0,i).reduce((a,b)=>a+b+CAR_G,0)+l/2);
+const DEST_EN={'浜大津':'Hamaotsu','四宮':'Shinomiya','太秦天神川':'Uzumasa Tenjingawa','御陵':'Misasagi','山科':'Yamashina','追分':'Oiwake','大谷':'Otani','上栄町':'Kamisakaemachi'};
 let oppTrains=[];const oppModels={},texCache={};
-const cvTex=(w,h,fn,key)=>{
-  if(texCache[key])return texCache[key];
-  const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
-  const t=new THREE.CanvasTexture(c);texCache[key]=t;return t;
-};
-// 側面(写真の800系:濃い緑の上半分・白い下半分・黄緑の帯、片側3つの両開きドア)
-function sideTexture(num){
-  return cvTex(1024,192,(g,w,h)=>{
-    g.fillStyle='#0f5a45';g.fillRect(0,0,w,h);
-    g.fillStyle='#0b3d30';g.fillRect(0,0,w,h*0.07);
-    g.fillStyle='#e9ecee';g.fillRect(0,h*0.76,w,h*0.24);
-    g.fillStyle='#9ed23a';g.fillRect(0,h*0.70,w,h*0.06);
-    g.fillStyle='#1b2529';
-    [[0.285,0.335],[0.345,0.395],[0.575,0.625],[0.635,0.685],[0.865,0.915],[0.925,0.975],[0.035,0.085]].forEach(([a,b])=>g.fillRect(a*w,h*0.22,(b-a)*w,h*0.32));
-    [0.17,0.47,0.77].forEach(c=>{
-      const x=(c-0.05)*w,dw=0.10*w;
-      g.fillStyle='#c6cfce';g.fillRect(x,h*0.10,dw,h*0.64);
-      g.fillStyle='#1b2529';g.fillRect(x+dw*0.1,h*0.16,dw*0.35,h*0.34);g.fillRect(x+dw*0.55,h*0.16,dw*0.35,h*0.34);
-      g.fillStyle='#8a9694';g.fillRect(x+dw*0.49,h*0.10,dw*0.02,h*0.64);
-    });
-    g.fillStyle='#555';g.font='bold 20px sans-serif';g.fillText(num,w*0.05,h*0.93);
-  },'side'+num);
-}
-// 前面(写真の800系:緑の屋根・2枚の窓・黒い帯にKEIHANと車番・白いスカート)
-function frontTexture(dest,num){
-  return cvTex(400,496,(g,w,h)=>{
-    g.fillStyle='#e8ebec';g.fillRect(0,0,w,h);
-    g.fillStyle='#14866a';g.fillRect(0,0,w,h*0.14);
-    g.fillStyle='#0f5a45';g.fillRect(0,h*0.14,w,h*0.48);
-    g.fillStyle='#0d1417';g.fillRect(w*0.06,h*0.16,w*0.42,h*0.43);g.fillRect(w*0.52,h*0.16,w*0.42,h*0.43);
-    g.fillStyle='#9ed23a';g.fillRect(0,h*0.62,w*0.1,h*0.04);g.fillRect(w*0.9,h*0.62,w*0.1,h*0.04);
-    g.fillStyle='#16191a';g.fillRect(w*0.06,h*0.62,w*0.88,h*0.19);
-    g.fillStyle='#fff7d6';[[0.11,0.2],[0.89,0.2]].forEach(([x,y])=>{g.beginPath();g.arc(w*x,h*y,15,0,7);g.fill()});
-    g.fillStyle='#ff5a4a';g.textAlign='center';g.font='bold 46px sans-serif';g.fillText(dest,w*0.73,h*0.31);
-    g.font='20px sans-serif';g.fillText(DEST_EN[dest]||'',w*0.73,h*0.37);
-    g.fillStyle='#35d06a';g.beginPath();g.moveTo(w*0.27,h*0.2);g.lineTo(w*0.2,h*0.3);g.lineTo(w*0.34,h*0.3);g.fill();
-    g.fillStyle='#fff';g.textAlign='left';g.font='bold 30px sans-serif';g.fillText('KEIHAN',w*0.24,h*0.725);
-    g.textAlign='right';g.font='bold 38px sans-serif';g.fillText(num,w*0.9,h*0.78);
-    g.fillStyle='#ff9f2e';g.fillRect(w*0.04,h*0.9,w*0.1,12);g.fillRect(w*0.86,h*0.9,w*0.1,12);
-    g.fillStyle='#8a8f90';g.fillRect(w*0.4,h*0.93,w*0.2,h*0.05);
-  },'front'+dest+num);
-}
+const cached=(key,fn)=>texCache[key]||(texCache[key]=fn());
+const texOf=c=>{const t=new THREE.CanvasTexture(c);if(t.anisotropy!==undefined)t.anisotropy=4;return t};
 // 800系の車番: 801-851-852-802 / 803-853-854-804 / … / 813-863-864-814
 function carNumbers(k){return [String(800+2*k-1),String(850+2*k-1),String(850+2*k),String(800+2*k)]}
+const bx=(w,h,d,c)=>new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));
 function makeTrainModel(tr){
-  const g=new THREE.Group(),nums=carNumbers(tr.k);
-  for(let i=0;i<4;i++){
-    const car=new THREE.Group();
-    const side=new THREE.MeshLambertMaterial({map:sideTexture(nums[i])}),
-          roof=new THREE.MeshLambertMaterial({color:0x14866a}),
-          under=new THREE.MeshLambertMaterial({color:0x2a2f31}),
-          gang=new THREE.MeshLambertMaterial({color:0x1e3a30}),
-          fr=new THREE.MeshBasicMaterial({map:frontTexture(tr.dest,nums[i])});
-    const body=new THREE.Mesh(new THREE.BoxGeometry(CAR_W,3.1,CAR_L),[side,side,roof,under,i===0?fr:gang,i===3?fr:gang]);
-    body.position.y=2.05;car.add(body);
-    const uf=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.5,11),under);uf.position.y=0.35;car.add(uf);
-    [-5.4,5.4].forEach(z=>{const b=new THREE.Mesh(new THREE.BoxGeometry(2.0,0.7,2.4),new THREE.MeshLambertMaterial({color:0x1c2022}));b.position.set(0,0.45,z);car.add(b)});
-    if(i===1||i===2){const p=new THREE.Mesh(new THREE.BoxGeometry(1.6,0.12,1.4),new THREE.MeshLambertMaterial({color:0xb8b3a8}));p.position.set(0,3.66,0);car.add(p)}
+  const g=new THREE.Group(),nums=carNumbers(tr.k),W=2.5,BH=2.59,FLOOR=0.84,ROOF=FLOOR+BH;   // 幅2.5m・車体高2.59m・床面高0.84m(実測基準)
+  CAR_TYPES.forEach((key,i)=>{
+    const d=SPEC.side[key],Lc=oppLens[i],half=Lc/2,car=new THREE.Group();
+    const zOf=px=>half-(px-d.xl)/PXM;                                    // 側面図の左(=前)から右(=後ろ)へ
+    const matA=new THREE.MeshLambertMaterial({map:cached('s'+key+nums[i]+'a',()=>texOf(sideCanvas(key,nums[i],false)))}),
+          matB=new THREE.MeshLambertMaterial({map:cached('s'+key+nums[i]+'b',()=>texOf(sideCanvas(key,nums[i],true)))}),
+          roofM=new THREE.MeshLambertMaterial({color:0x3f7f6f}),floorM=new THREE.MeshLambertMaterial({color:0x2a2f31}),endM=new THREE.MeshLambertMaterial({color:0x1b3a30});
+    const body=new THREE.Mesh(new THREE.BoxGeometry(W,BH,Lc),[matA,matB,roofM,floorM,endM,endM]);   // +x面=写真と同じ側(左舷)、-x面=反対側(左右反転)
+    body.position.y=FLOOR+BH/2;car.add(body);
+    // 屋根の丸み(肩と中央)
+    const crown=bx(1.9,0.14,Lc*0.98,0x3f7f6f);crown.position.y=ROOF+0.07;car.add(crown);
+    [-1,1].forEach(s=>{const sh=bx(0.42,0.1,Lc*0.98,0x136a61);sh.position.set(s*1.05,ROOF+0.05,0);sh.rotation.z=-s*0.42;car.add(sh)});
+    // 屋根上機器(クーラー)
+    d.roofac.forEach(([a,b])=>{const ac=bx(1.0,0.2,(b-a)/PXM,0xe3d8c6);ac.position.set(0,ROOF+0.24,zOf((a+b)/2));car.add(ac)});
+    if(d.pan){const a=d.pan[0],z=zOf(a+13);const base=bx(0.9,0.1,0.8,0xb9b3a8);base.position.set(0,ROOF+0.2,z);car.add(base);
+      const arm=bx(0.06,0.06,1.5,0x444444);arm.position.set(0,ROOF+0.75,z-0.4);arm.rotation.x=0.75;car.add(arm);
+      const arm2=bx(0.06,0.06,1.2,0x444444);arm2.position.set(0,ROOF+1.1,z+0.25);arm2.rotation.x=-0.9;car.add(arm2)}
+    // 床下機器・台車
+    const uf=bx(2.2,0.5,Lc*0.62,0x2a2f31);uf.position.set(0,0.56,0);car.add(uf);
+    for(let k=0;k<5;k++){const e=bx(2.1,0.45,Lc*0.1,k%2?0x8b9391:0x7d6248);e.position.set(0,0.52,zOf(d.xl+(0.3+k*0.1)*(d.xr-d.xl)));car.add(e)}
+    [0.15,0.85].forEach(f=>{const zb=half-f*Lc;
+      const fr=bx(2.2,0.18,2.8,0x7b6240);fr.position.set(0,0.78,zb);car.add(fr);
+      [-0.95,0.95].forEach(dz=>{const ax=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,1.5,14),new THREE.MeshLambertMaterial({color:0x262626}));ax.rotation.z=Math.PI/2;ax.position.set(0,0.43,zb+dz);car.add(ax)})});
+    // 前面(先頭車のみ。写真804から作図した絵を、輪郭の外を透明にして貼る)
+    if(d.cab){
+      const fc=cached('f'+tr.dest+nums[d.cab==='L'?0:3],()=>texOf(frontCanvas(tr.dest,DEST_EN[tr.dest]||'',nums[d.cab==='L'?0:3])));
+      const fp=new THREE.Mesh(new THREE.PlaneGeometry(2.5,3.39),new THREE.MeshBasicMaterial({map:fc,transparent:true,alphaTest:0.4}));
+      fp.position.set(0,0.1+1.695,d.cab==='L'?half+0.02:-half-0.02);if(d.cab==='R')fp.rotation.y=Math.PI;car.add(fp);
+    }else{ // 中間車の連結面(幌)
+      [half+0.02,-half-0.02].forEach((z,j)=>{const h=bx(2.0,2.3,0.12,0x14342b);h.position.set(0,FLOOR+1.2,z+(j?-0.06:0.06));car.add(h)});
+    }
     g.add(car);
-  }
+  });
   return g;
 }
+
 // 景色の基準にしている本線(下り方向)上の位置・向き・右向き
 function mainAt(s){
   const pts=MAIN.pts,n=pts.length,i=Math.max(0,Math.min(Math.floor(s/25),n-2)),A=pts[i],B=pts[i+1],f=Math.min(1,Math.max(0,(s-A.s)/((B.s-A.s)||1)));
@@ -752,7 +777,7 @@ function updOpp(){
     m.visible=true;
     const dsg=tr.up?-1:1;
     m.children.forEach((car,i)=>{
-      const p=mainAt(sf-dsg*(CAR_L/2+i*(CAR_L+CAR_G))),off=tr.up?(p.o2||0):0; // 下りは本線(A)、上りは隣の線(B)を走る
+      const p=mainAt(sf-dsg*OFF[i]),off=tr.up?(p.o2||0):0; // 下りは本線(A)、上りは隣の線(B)を走る
       const pos=new THREE.Vector3(p.x+p.r.x*off,p.y,p.z+p.r.z*off);
       car.position.copy(pos);
       car.lookAt(pos.clone().addScaledVector(p.t,dsg));
