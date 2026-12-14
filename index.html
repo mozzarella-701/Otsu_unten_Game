@@ -73,7 +73,7 @@ canvas{display:block}
 <body>
 <div id="hud">
   <div id="warn"></div>
-  <div id="ver">版:800系モデル第2版 12/05</div>
+  <div id="ver">版:上り左側通行修正 12/05</div>
   <div id="tp" class="ap"><div class="ar"><span>現在時刻</span><b id="pC"></b></div><div class="ar"><span id="pL">到着目標</span><b id="pT"></b></div><div class="ar big"><span>停車位置まで</span><b id="pD"></b></div></div>
   <div id="tc" class="ap"><span>次の停車駅</span><b id="pN"></b><i id="pB">停車</i><small id="pS"></small></div>
   <button id="pz">一時停止</button>
@@ -219,8 +219,10 @@ function startLeg(k){
   legNo=k;const g=legList[k],pts=g.sig==='shunt'?fixZ(g.pts):g.pts;
   STEP=g.step;D={...D,points:pts};
   P=pts.map(p=>new THREE.Vector3(p.x,p.z,-p.y));S=pts.map(p=>p.s);L=S[S.length-1];T=mkT();
-  if(g.shift){ // 上りは反対側の線路(左側通行)を走る:複線区間では隣の線路へ横にずらす
-    P.forEach((p,i)=>{const t=T[i],r=new THREE.Vector3(-t.z,0,t.x).normalize();p.addScaledVector(r,-(pts[i].o2||0))});
+  if(g.shift){ // 上りは反対側の線路(左側通行)を走る。隣の線路が見つからない区間(駅の端など)でも、近くの値で埋めて必ず左側の線路にする
+    const sh=pts.map(p=>p.o2);
+    const fill=sh.map((v,i)=>{if(v!=null)return v;for(let d=1;d<=16;d++){const a=sh[i-d],b=sh[i+d];if(a!=null)return a;if(b!=null)return b}return 3.8});
+    P.forEach((p,i)=>{const t=T[i],r=new THREE.Vector3(-t.z,0,t.x).normalize();p.addScaledVector(r,-fill[i])});
     T=mkT();
   }
   LIM=pts.map(p=>{
@@ -232,7 +234,9 @@ function startLeg(k){
   applyRun(g.run);
   for(const k in oppModels){scene.remove(oppModels[k]);delete oppModels[k]}
   oppTrains=g.sig==='main'?buildOpp(g):[];
-  legObjs.forEach(o=>scene.remove(o));legObjs=[];if(g.sig==='shunt')legTrack(pts);
+  legObjs.forEach(o=>scene.remove(o));legObjs=[];
+  if(g.sig==='shunt')legTrack(pts);
+  else if(g.shift)legTrack(P.map(v=>({x:v.x,y:-v.z,z:v.y})));   // ずらした線路にレールが無い所へ線路を足す
   markerObjs.forEach(o=>scene.remove(o));markerObjs=[];
   stns.forEach(s=>{
     const mk=new THREE.Mesh(new THREE.BoxGeometry(0.25,1.3,0.25),new THREE.MeshLambertMaterial({color:0xffc400}));

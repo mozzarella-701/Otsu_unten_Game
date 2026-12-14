@@ -305,6 +305,8 @@ $('#line').onclick=async()=>{
       let b=i+1;while(b<n&&o2[b]==null)b++;
       if(a>=0&&b<n&&b-a<=5)o2[i]=o2[a]+(o2[b]-o2[a])*(i-a)/(b-a);
     }
+    {const runs=[];let a=-1;for(let i=0;i<=n;i++){const nul=i<n&&o2[i]==null;if(nul&&a<0)a=i;if(!nul&&a>=0){runs.push((res[a].s/1000).toFixed(2)+'〜'+(res[i-1].s/1000).toFixed(2)+'km');a=-1}}
+     log('隣の線路が見つからない区間: '+(runs.length?runs.join('、'):'なし'))}
     log('複線区間(隣の線路が見つかった範囲)約'+o2.filter(v=>v!=null).length*25+'m(右側 '+o2.filter(v=>v>0).length*25+'m / 左側 '+o2.filter(v=>v<0).length*25+'m)');
     // ---- 主線・隣の線以外の線路(分岐・渡り線・車庫線)とホームを抜き出す ----
     const near=(x,y)=>{
