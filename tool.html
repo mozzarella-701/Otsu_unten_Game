@@ -176,7 +176,7 @@ function dijk(G,s0,t0){
 
 // 上り経路: 実際の線路(OSM)だけをたどる。進行方向の左側の線路を優先(左側通行)。浜大津の端などで存在しない線路を作らない
 function buildUpRoute(c){
-  const {ways,XY,res,near,plats,stn,raw}=c,n=res.length;
+  const {ways,XY,res,near,plats,stn,raw,o2}=c,n=res.length;
   const Ed=[],ll={};
   for(const w of ways)for(let i=1;i<w.nodes.length;i++){
     ll[w.nodes[i-1]]=w.geom[i-1];ll[w.nodes[i]]=w.geom[i];
@@ -212,7 +212,9 @@ function buildUpRoute(c){
       if(u===null)return null;
       const ui=+u,k=ui>>1,fw=(ui&1)===1,v=endOf(k,fw);
       if(T0.has(v)){const st=[ui];let c=prev[ui];while(c!==null&&c!==undefined){st.unshift(c);c=prev[c]}
-        const nodes=[s0];st.forEach(x=>nodes.push(endOf(x>>1,(x&1)===1)));return {cost:m,path:nodes}}
+        const nodes=[s0];st.forEach(x=>nodes.push(endOf(x>>1,(x&1)===1)));
+        let wr=0,tot=0;st.forEach(x=>{const e=Ed[x>>1];tot+=e.l;if((x&1)===1?e.L:e.R)wr+=e.l});
+        return {cost:m,path:nodes,wrong:tot?wr/tot:0,wrongLen:wr}}
       done.add(u);
       const d1=dirOf(k,fw);
       for(const q of adj[v]||[]){
@@ -225,13 +227,46 @@ function buildUpRoute(c){
   };
   let best=null;for(const s0 of S0){const r=dj(s0);if(r&&(!best||r.cost<best.cost))best=r}
   if(!best)throw new Error('上りの経路がつながりません');
-  const rs=resample(best.path.map(id=>ll[id]),25,best.path.map(()=>false)),r=rs.res,m=r.length;
-  r.forEach(p=>{const xy=XY(p.lat,p.lon);p.x=xy[0];p.y=xy[1];const q=near(p.x,p.y);p.z=q[1];p.tun=res[q[4]].tun?1:0});
-  const zs=r.map((p,i)=>{let a=0,k=0;for(let j=Math.max(0,i-3);j<=Math.min(m-1,i+3);j++){a+=r[j].z;k++}return a/k});
-  const points=r.map((p,i)=>{
-    const a=r[Math.max(0,i-2)],b=r[Math.min(m-1,i+2)],g=(zs[Math.min(m-1,i+2)]-zs[Math.max(0,i-2)])/((b.s-a.s)||1)*1000;
-    return {s:Math.round(p.s*10)/10,x:+p.x.toFixed(1),y:+p.y.toFixed(1),z:+zs[i].toFixed(1),grade:Math.round(g),r:i>=2&&i<m-2?radius(r[i-2],p,r[i+2]):null,tun:p.tun};
-  });
+  let points,mode,wrong=best.wrong;
+  if(best.wrongLen<=350){   // 右側の線路を走る距離が350m以下(駅の端から渡り線まで)なら、実際の線路をそのままたどる
+    mode='実線路';
+    const rs=resample(best.path.map(id=>ll[id]),25,best.path.map(()=>false)),r=rs.res,m=r.length;
+    r.forEach(p=>{const xy=XY(p.lat,p.lon);p.x=xy[0];p.y=xy[1];const q=near(p.x,p.y);p.z=q[1];p.tun=res[q[4]].tun?1:0});
+    const zs=r.map((p,i)=>{let a=0,k=0;for(let j=Math.max(0,i-3);j<=Math.min(m-1,i+3);j++){a+=r[j].z;k++}return a/k});
+    points=r.map((p,i)=>{
+      const a=r[Math.max(0,i-2)],b=r[Math.min(m-1,i+2)],g=(zs[Math.min(m-1,i+2)]-zs[Math.max(0,i-2)])/((b.s-a.s)||1)*1000;
+      return {s:Math.round(p.s*10)/10,x:+p.x.toFixed(1),y:+p.y.toFixed(1),z:+zs[i].toFixed(1),grade:Math.round(g),r:i>=2&&i<m-2?radius(r[i-2],p,r[i+2]):null,tun:p.tun};
+    });
+  }else{
+    // 実際の線路をたどると右側走行になる場合: 下りの線路(A)の隣で実測した線路(B)の位置を使い、必ず左側の線路を走る。
+    // 隣の線路が見つからない区間(渡り線・駅の端)は、前後の位置の間をなめらかにつなぐ(端では本線Aに合わせる)
+    mode='隣線の実測位置';
+    const off=o2.map(v=>v);
+    for(let i=0;i<n;i++)if(off[i]==null){
+      let a=i,b=i;while(a>0&&off[a-1]==null)a--;while(b<n-1&&off[b+1]==null)b++;
+      const vL=a>0?off[a-1]:null,vR=b<n-1?off[b+1]:null,len=b-a+1;
+      for(let k=a;k<=b;k++){
+        let u;
+        if(vL!=null&&vR!=null)u=(k-a+1)/(len+1);else if(vL!=null)u=(k-a+1)/len;else u=(b-k+1)/len;
+        const e=u*u*(3-2*u);
+        off[k]=(vL!=null&&vR!=null)?vL+(vR-vL)*e:(vL!=null?vL*(1-e):vR*(1-e));   // 端(駅の先頭)で本線A(0)にそろえる
+      }
+      i=b;
+    }
+    const sm=off.map((_,i)=>{if(i===0||i===n-1)return off[i];let s=0,k=0;for(let j=i-1;j<=i+1;j++){s+=off[j];k++}return s/k});
+    const path=[];
+    for(let i=n-1;i>=0;i--){
+      const a=res[Math.max(0,i-1)],b=res[Math.min(n-1,i+1)];let tx=b.x-a.x,ty=b.y-a.y;const tl=Math.hypot(tx,ty)||1;tx/=tl;ty/=tl;
+      path.push({x:res[i].x+ty*sm[i],y:res[i].y-tx*sm[i],z:res[i].z,tun:res[i].tun?1:0});   // 右(下り向き)= (ty,-tx)
+    }
+    let acc=0;path.forEach((p,i)=>{if(i)acc+=Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y);p.s=acc});
+    const m=path.length,zs=path.map((p,i)=>{let a=0,k=0;for(let j=Math.max(0,i-3);j<=Math.min(m-1,i+3);j++){a+=path[j].z;k++}return a/k});
+    points=path.map((p,i)=>{
+      const a=path[Math.max(0,i-2)],b=path[Math.min(m-1,i+2)],g=(zs[Math.min(m-1,i+2)]-zs[Math.max(0,i-2)])/((b.s-a.s)||1)*1000;
+      return {s:Math.round(p.s*10)/10,x:+p.x.toFixed(1),y:+p.y.toFixed(1),z:+zs[i].toFixed(1),grade:Math.round(g),r:i>=2&&i<m-2?radius(path[i-2],p,path[i+2]):null,tun:p.tun};
+    });
+  }
+  const m=points.length;
   // 上り経路に沿った距離・左右の位置を求める
   const proj=(x,y)=>{
     let mm=1e9,k=0;for(let i=0;i<m;i++){const d=Math.hypot(points[i].x-x,points[i].y-y);if(d<mm){mm=d;k=i}}
@@ -255,7 +290,7 @@ function buildUpRoute(c){
     if(bp){let a=bp.a,b=bp.b;if(b-a<55){a=s0-35;b=s0+35}o.p0=Math.round(Math.max(0,a));o.p1=Math.round(Math.min(Lup,b));o.side=bp.side}
     return o;
   }).sort((a,b)=>a.s-b.s);
-  return {points,stations,length:Lup};
+  return {points,stations,length:Lup,mode,wrong};
 }
 
 function shortest(ways,sts){
@@ -264,7 +299,7 @@ function shortest(ways,sts){
   for(const w of ok)w.nodes.forEach((id,i)=>{pos[id]=w.geom[i];adj[id]??=[]});
   for(const w of ok)for(let i=1;i<w.nodes.length;i++){
     const a=w.nodes[i-1],b=w.nodes[i],d=hav(w.geom[i-1],w.geom[i]);
-    const tn=w.tags.tunnel==='yes';adj[a].push([String(b),d,tn]);adj[b].push([String(a),d,tn]);
+    const tn=w.tags.tunnel==='yes',tr=w.tags.railway==='tram';adj[a].push([String(b),d,tn,tr]);adj[b].push([String(a),d,tn,tr]);
   }
   const near=nm=>{
     const s=sts.find(x=>x.name===nm);if(!s)throw new Error(nm+'が見つかりません');
@@ -272,7 +307,7 @@ function shortest(ways,sts){
     return best;
   };
   const s0=near('御陵'),t0=near('びわ湖浜大津');
-  const dist={[s0]:0},prev={},pt={},done=new Set();
+  const dist={[s0]:0},prev={},pt={},ptr={},done=new Set();
   for(;;){
     let u=null,m=1e18;
     for(const k in dist)if(!done.has(k)&&dist[k]<m){m=dist[k];u=k}
@@ -535,8 +570,8 @@ $('#line').onclick=async()=>{
     }catch(err){log('車庫行路を作れませんでした:'+err.message)}
     let upRoute=null;
     try{
-      upRoute=buildUpRoute({ways:rt.ways,XY,res,near,plats,stn,raw:out.stations});
-      log('上り経路(実際の線路をたどる): 全長'+(upRoute.length/1000).toFixed(2)+'km、駅 '+upRoute.stations.map(x=>x.name+(x.p0!=null?'('+x.p0+'〜'+x.p1+'m)':'')).join(' / '));
+      upRoute=buildUpRoute({ways:rt.ways,XY,res,near,plats,stn,raw:out.stations,o2});
+      log('上り経路['+upRoute.mode+'] 右側の線路を走る割合 '+Math.round(upRoute.wrong*100)+'% / 全長'+(upRoute.length/1000).toFixed(2)+'km、駅 '+upRoute.stations.map(x=>x.name+(x.p0!=null?'('+x.p0+'〜'+x.p1+'m)':'')).join(' / '));
     }catch(err){log('上り経路を作れませんでした(従来の方式で走ります): '+err.message)}
     log('周辺の地形を取得中…');
     const OFFS=[];for(let o=-600;o<=600;o+=40)OFFS.push(o);
