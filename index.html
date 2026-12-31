@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>大津線 運転体験(京津線・御陵→びわ湖浜大津)</title>
+<title>大津線 運転体験(京津線　お試し版)</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:-apple-system,"Hiragino Sans",sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
 canvas{display:block}
@@ -560,7 +560,7 @@ function buildSeg(d0,main,kind,run,rt,opt){
   return legs;
 }
 
-// ---- 乗務員行路: 四宮 → 御陵 → 浜大津 → 四宮 ----
+// ---- 乗務員行路: 四宮→1往復→四宮 ----
 const hmsAdd=(t,d)=>fmtHMS(tsec(t)+d);
 function sliceRun(t,from,to){
   const rows=t.rows.map(r=>[...r]);
@@ -696,7 +696,7 @@ function startLeg(k){
   PREVPOS=null;
   stns.forEach(x=>{x.plat=''});
   if(g.sig==='main'){const sh=stns.find(x=>x.name==='四宮');if(sh)sh.plat=(g.shift||g.up)?'③':'②';if(g.run&&g.run.rows[0][0]==='四宮'&&!(g.shift||g.up))sh.plat='①'}   // 浜大津行=②、御陵行=③
-  {const go=stns.find(x=>sn(x.name)==='御陵');   // 御陵: 御陵行(太秦天神川方面)は上の階2番線・左開、浜大津行は下の階4番線・右開
+  {const go=stns.find(x=>sn(x.name)==='御陵');   // 御陵: 太秦天神川行(京都市営地下鉄方面)は上の階2番線・左開、浜大津行は下の階4番線・右開
    if(go&&g.sig==='main'){const upDir=!!(g.shift||g.up);go.side=upDir?-1:1;go.plat=upDir?'②':'④'}}
   const allSt=stns.slice();
   if(g.sig==='main'){
